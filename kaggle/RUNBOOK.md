@@ -116,6 +116,6 @@ rsync -a kaggle_out/G1/outputs/teacher_ctc_dro_s0/best outputs/teacher_ctc_dro_s
 
 | Session | Ngày | Jobs | Giờ session | Quota còn | Thời gian/job thực tế | Ghi chú |
 |---|---|---|---|---|---|---|
-| C0 | | prepare_data | | (CPU) | | |
-| G1 | | E2 s0, E0 s0, B0 | | | | |
+| C0 | 08/12 | prepare_data (v2) | ~0,25 h | (CPU) | ~12 phút cho 130 shard, 4 worker | v1 dừng ở kiểm tra trùng người nói → `--speaker-overlap drop` |
+| G1 | 08/12 | E2 s0, E0 s0, B0 | ~2,7 h | ? | thầy 4000 bước: E2 ~1,65 s/bước (~1,85 h), E0 ~1,87 s/bước (~2,1 h); eval valid ~1 phút | chạy ở phiên **tương tác** (T4 ×2) → phải *Save Version* để G2 gắn output. ⇒ G2 xếp được 4 job/session (2 vòng ≈ 4,5–5 h) |
 | G2 | | E3/E4/E5 s0, E5 η=3e-5 | | | | |

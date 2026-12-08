@@ -11,6 +11,8 @@ dist/
 # Data and artifacts (ViMD is CC-BY-NC-ND: never commit audio or derived data)
 /data/
 /outputs/
+# downloaded Kaggle outputs (predictions contain ViMD transcripts)
+/kaggle_out/
 # generated tables/plots; commit final results deliberately with `git add -f`
 /reports/
 *.flac
