@@ -108,7 +108,29 @@ def process_shard(source: str, split: str, shard: str, out_dir: str, keep_downlo
     return {"shard": shard, "rows": len(rows), "skipped": False}
 
 
-def merge_manifest(out_dir: str | Path, allow_speaker_overlap: bool = False) -> dict:
+SPLIT_PRIORITY = ("test", "valid", "train")  # an overlapping speaker is kept only in the highest-priority split
+
+
+def resolve_speaker_overlap(df: pd.DataFrame) -> tuple[pd.DataFrame, list[dict]]:
+    """Drop the utterances of speakers found in several splits from every split but the highest-priority one.
+
+    The official test (and then valid) split is kept intact so results stay comparable with published ViMD
+    numbers; the leaking utterances are removed from train (or from valid when the overlap is valid/test).
+    """
+    spk_splits = df.groupby("speaker_id")["split"].agg(lambda s: set(s))
+    overlap = spk_splits[spk_splits.map(len) > 1]
+    dropped, keep = [], pd.Series(True, index=df.index)
+    for spk, splits in overlap.items():
+        kept_split = next(s for s in SPLIT_PRIORITY if s in splits)
+        for s in sorted(splits - {kept_split}):
+            mask = (df["speaker_id"] == spk) & (df["split"] == s)
+            dropped.append({"speaker_id": spk, "kept_in": kept_split, "dropped_from": s, "utts": int(mask.sum()),
+                            "hours": round(float(df.loc[mask, "duration"].sum()) / 3600, 4)})
+            keep &= ~mask
+    return df[keep].reset_index(drop=True), dropped
+
+
+def merge_manifest(out_dir: str | Path, speaker_overlap: str = "drop") -> dict:
     out = Path(out_dir)
     parts = sorted((out / "manifests").glob("*.csv"))
     if not parts:
@@ -122,14 +144,21 @@ def merge_manifest(out_dir: str | Path, allow_speaker_overlap: bool = False) -> 
 
     spk_splits = df.groupby("speaker_id")["split"].nunique()
     overlap = spk_splits[spk_splits > 1].index.tolist()
-    if overlap and not allow_speaker_overlap:
+    dropped: list[dict] = []
+    if overlap and speaker_overlap == "error":
         raise ValueError(f"speaker leakage: {len(overlap)} speakers in several splits, e.g. {overlap[:5]}")
+    if overlap and speaker_overlap == "drop":
+        df, dropped = resolve_speaker_overlap(df)
+    remaining = df.groupby("speaker_id")["split"].nunique()
+    remaining = int((remaining > 1).sum())
 
     df.to_csv(out / "manifest.csv", index=False)
     summary = {
         "n_utts": int(len(df)),
         "hours": round(float(df["duration"].sum()) / 3600, 3),
-        "speaker_overlap_across_splits": len(overlap),
+        "speaker_overlap_in_source": len(overlap),
+        "speaker_overlap_dropped": dropped,
+        "speaker_overlap_across_splits": remaining,
         "orig_formats": {f"{sr}Hz_{ch}ch": int(n) for (sr, ch), n in
                          Counter(zip(df["orig_sr"], df["orig_channels"], strict=True)).items()},
         "per_split_region": [
@@ -152,7 +181,9 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--max-rows-per-shard", type=int, default=None)
     ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     ap.add_argument("--keep-downloads", action="store_true")
-    ap.add_argument("--allow-speaker-overlap", action="store_true")
+    ap.add_argument("--speaker-overlap", choices=["drop", "error", "allow"], default="drop",
+                    help="speakers found in several source splits: drop them from train (or valid) keeping "
+                         "test/valid intact (default), fail, or keep as is")
     args = ap.parse_args(argv)
 
     jobs = []
@@ -172,8 +203,11 @@ def main(argv: list[str] | None = None) -> None:
             print(f"[{i}/{len(jobs)}] {res['shard']}: {status}", flush=True)
 
     shutil.rmtree(Path(args.out) / "_downloads", ignore_errors=True)
-    summary = merge_manifest(args.out, allow_speaker_overlap=args.allow_speaker_overlap)
+    summary = merge_manifest(args.out, speaker_overlap=args.speaker_overlap)
     print(f"manifest: {summary['n_utts']} utts, {summary['hours']} h, formats {summary['orig_formats']}")
+    for d in summary["speaker_overlap_dropped"]:
+        print(f"  speaker overlap: {d['speaker_id']} kept in {d['kept_in']}, dropped {d['utts']} utts "
+              f"({d['hours']} h) from {d['dropped_from']}")
     for row in summary["per_split_region"]:
         print(f"  {row['split']:<5} {row['region']:<7} utts={row['utts']:>6} hours={row['hours']:>7} "
               f"speakers={row['speakers']}")

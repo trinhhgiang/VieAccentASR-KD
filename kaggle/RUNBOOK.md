@@ -25,7 +25,7 @@ GPU T4 x2* → *Save & Run All*.
 `kaggle kernels push -p kaggle/prepare_data` (Accelerator None, Internet On; chạy ngay sau khi push).
 Output của notebook này (`vimd-16k/`, ~6,5 GB) được các session GPU gắn trực tiếp qua `kernel_sources` — không cần tạo
 Dataset; notebook để **Private** (ViMD là CC-BY-NC-ND). Ghi lại bảng `prepare_summary.json`
-(số giờ / số utt / số speaker theo split × region) vào `docs/11`. Kiểm tra `speaker_overlap_across_splits = 0`.
+(số giờ / số utt / số speaker theo split × region) vào `docs/11`. Kiểm tra `speaker_overlap_across_splits = 0`; ViMD gốc có 2 người nói nằm ở nhiều split → mặc định bỏ câu của họ khỏi train (giữ nguyên valid/test chính thức), danh sách ở `speaker_overlap_dropped`.
 
 ## 2. Các session GPU (theo mức ưu tiên)
 
