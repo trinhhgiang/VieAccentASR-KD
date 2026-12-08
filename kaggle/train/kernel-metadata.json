@@ -1,5 +1,5 @@
 {
-  "id": "honggiangtrnh/vieasr-kd-train",
+  "id": "honggiangtrnh/vieaccentasr-kd-train",
   "title": "VieAccentASR-KD train",
   "code_file": "notebook.ipynb",
   "language": "python",
@@ -11,6 +11,6 @@
   "dataset_sources": [],
   "competition_sources": [],
   "kernel_sources": [
-    "honggiangtrnh/vieasr-kd-prepare-vimd"
+    "honggiangtrnh/vieaccentasr-kd-prepare-vimd"
   ]
 }

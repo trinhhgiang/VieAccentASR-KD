@@ -1,6 +1,6 @@
 # Runbook Kaggle — lịch chạy thí nghiệm (08/12 – 21/12/2026)
 
-Mỗi "session" = một notebook Kaggle riêng `honggiangtrnh/vieasr-kd-<session>` (riêng tư), sinh từ
+Mỗi "session" = một notebook Kaggle riêng `honggiangtrnh/vieaccentasr-kd-<session>` (riêng tư), sinh từ
 `kaggle/train/notebook.ipynb` bằng `kaggle/push_session.py`, chạy trên **GPU T4 ×2**. Mỗi session là một kernel riêng
 để session sau gắn được output của session trước qua `kernel_sources` (một kernel không gắn được output của chính nó).
 Notebook chạy `JOBS` theo cặp (mỗi GPU một job), sau đó tự `evaluate --split valid` + `benchmark` mọi run vừa
@@ -107,7 +107,7 @@ Rồi `aggregate_results --split test --compare student_grkd student_kd --compar
 
 Trên trang notebook: *Output → Download* hoặc Kaggle CLI:
 ```bash
-kaggle kernels output <kaggle-user>/vieasr-kd-train -p kaggle_out/G1
+kaggle kernels output honggiangtrnh/vieaccentasr-kd-g1 -p kaggle_out/G1
 rsync -a --exclude 'best/' --exclude 'last/' kaggle_out/G1/outputs/ outputs/    # bỏ checkpoint nặng
 rsync -a kaggle_out/G1/outputs/teacher_ctc_dro_s0/best outputs/teacher_ctc_dro_s0/   # chỉ checkpoint cần cho demo
 ```

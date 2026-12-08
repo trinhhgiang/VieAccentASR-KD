@@ -70,7 +70,7 @@ Smoke test nhanh trên CPU (model tí hon, không tải gì): thêm `--set debug
 ## Chạy trên Kaggle
 
 1. **Dữ liệu (một lần, CPU — không tốn quota GPU):** `kaggle kernels push -p kaggle/prepare_data` (notebook riêng tư
-   `<user>/vieasr-kd-prepare-vimd`). Output `vimd-16k/` được các session GPU gắn trực tiếp qua `kernel_sources`.
+   `<user>/vieaccentasr-kd-prepare-vimd`). Output `vimd-16k/` được các session GPU gắn trực tiếp qua `kernel_sources`.
 2. **Huấn luyện (GPU T4×2):** mỗi session là một notebook riêng, đẩy bằng
    `python kaggle/push_session.py g1 --jobs teacher_ctc_dro:seed=0 teacher_erm:seed=0 --b0`
    (mỗi GPU một job, chạy song song). Đường dẫn dữ liệu được tự dò qua `manifest.csv` dưới `/kaggle/input`. CLI không
@@ -81,8 +81,8 @@ Smoke test nhanh trên CPU (model tí hon, không tải gì): thêm `--set debug
    với cùng `--jobs` và `--after <session cũ>` — notebook tự thêm `runtime.resume_from`.
 5. Repo public nên không cần secret. Ghim `--commit <SHA>` để tái lập; SHA được ghi vào `run_meta.json`.
 
-Theo dõi và tải kết quả: `kaggle kernels status <user>/vieasr-kd-g1`,
-`kaggle kernels output <user>/vieasr-kd-g1 -p outputs/`.
+Theo dõi và tải kết quả: `kaggle kernels status <user>/vieaccentasr-kd-g1`,
+`kaggle kernels output <user>/vieaccentasr-kd-g1 -p outputs/`.
 
 ## Demo web và bộ kiểm thử thực tế (Nội dung 6)
 

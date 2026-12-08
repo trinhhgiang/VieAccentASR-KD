@@ -1,8 +1,8 @@
 """Push one training session of kaggle/RUNBOOK.md as its own private Kaggle notebook.
 
-Each session is a separate kernel (`<user>/vieasr-kd-<session>`) so later sessions can attach earlier outputs
+Each session is a separate kernel (`<user>/vieaccentasr-kd-<session>`) so later sessions can attach earlier outputs
 through `kernel_sources` (a kernel cannot attach its own output). The data comes from the output of
-`<user>/vieasr-kd-prepare-vimd`.
+`<user>/vieaccentasr-kd-prepare-vimd`.
 
     python kaggle/push_session.py g1 --jobs teacher_ctc_dro:seed=0 teacher_erm:seed=0 --b0
     python kaggle/push_session.py g2 --after g1 --jobs student_hard:seed=0 student_kd:seed=0
@@ -22,7 +22,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-PREPARE_SLUG = "vieasr-kd-prepare-vimd"
+PREPARE_SLUG = "vieaccentasr-kd-prepare-vimd"
 
 
 def kaggle_user() -> str:
@@ -64,11 +64,11 @@ def build(session: str, jobs: list[dict], after: list[str], b0: bool, require_gp
     cell["source"] = to_source(config_cell(jobs, b0, require_gpus, commit))
     meta = json.loads((HERE / "train" / "kernel-metadata.json").read_text(encoding="utf-8"))
     meta.update({
-        "id": f"{user}/vieasr-kd-{session}",
+        "id": f"{user}/vieaccentasr-kd-{session}",
         "title": f"VieAccentASR-KD {session}",
         "is_private": True,
         "dataset_sources": [],
-        "kernel_sources": [f"{user}/{PREPARE_SLUG}"] + [f"{user}/vieasr-kd-{s}" for s in after],
+        "kernel_sources": [f"{user}/{PREPARE_SLUG}"] + [f"{user}/vieaccentasr-kd-{s}" for s in after],
     })
     out.mkdir(parents=True, exist_ok=True)
     (out / "notebook.ipynb").write_text(json.dumps(nb, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
