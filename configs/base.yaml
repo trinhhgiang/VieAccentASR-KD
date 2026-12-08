@@ -1,0 +1,74 @@
+# Defaults shared by every experiment. Experiment files only list what differs.
+experiment: base
+seed: 0
+debug: false            # true: tiny subset, few steps (CPU smoke run)
+
+paths:
+  data_root: null       # null -> $DATA_ROOT -> dir of manifest.csv found under /kaggle/input -> data/vimd16k
+  output_root: null     # null -> $OUTPUT_ROOT -> /kaggle/working/outputs (Kaggle) -> outputs
+  manifest: manifest.csv
+
+data:
+  train_split: train
+  valid_split: valid         # model selection only ever uses this split; test is scored by evaluate --final
+  max_utts_per_split: null   # cap for quick experiments; debug mode sets it automatically
+
+audio:
+  sample_rate: 16000
+  min_seconds: 1.0
+  max_seconds: 32.0     # ViMD max observed ~30.8 s; keep every utterance
+
+group:
+  key: region           # manifest column defining fairness groups
+  names: [North, Central, South]
+
+model:
+  teacher_name: nguyenvulebinh/wav2vec2-base-vietnamese-250h   # HF id, local dir, or __tiny__ (tests)
+  init_from: null       # checkpoint dir to start the trained model from (student: the teacher checkpoint)
+  student_keep_layers: null   # e.g. [2, 5, 8, 11] -> build a student from these teacher layers
+  freeze_feature_encoder: true
+  gradient_checkpointing: true
+  layerdrop: 0.05
+  mask_time_prob: 0.05
+
+batching:
+  sampler: duration     # duration | group_duration | fixed
+  batch_seconds: 160.0  # target total audio per batch (duration / group_duration)
+  batch_size: 8         # utterances per batch (fixed)
+  num_workers: 2
+
+optim:
+  lr: 3.0e-5
+  weight_decay: 0.0
+  warmup_ratio: 0.1
+  max_steps: 4000       # optimizer steps
+  grad_accum: 2
+  max_grad_norm: 1.0
+  fp16: true            # ignored on CPU
+
+dro:
+  mode: none            # none | naive | ctc_dro
+  step_size: 1.0e-4
+  smoothing: 0.1        # ctc_dro only; 0 disables smoothing
+  group_reduction: sum  # ctc_dro only; sum (paper) | mean (ablation)
+  q_epsilon: 1.0e-10
+
+kd:
+  enabled: false
+  alpha_ctc: 0.5        # weight of the hard-label CTC term
+  w_logit: 1.0
+  temperature: 2.0
+  blank_elimination: true
+  w_feature: 1.0
+
+eval:
+  every_steps: 500
+  batch_seconds: 240.0
+  select_metric: worst_wer   # same rule for every method; lower is better
+  max_utts: null             # optional cap on validation utterances during training
+  bootstrap: 1000
+
+runtime:
+  time_budget_hours: 8.5     # save and exit cleanly before the Kaggle session limit
+  log_every: 20
+  resume_from: null          # run dir or checkpoint dir to resume

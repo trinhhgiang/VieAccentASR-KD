@@ -1,0 +1,8 @@
+# E1: group DRO as in Sagawa et al. (2019) - the baseline that CTC-DRO reports failing on CTC.
+# Fixed number of utterances per mixed-group batch and per-group *mean* loss, no smoothing.
+experiment: teacher_naive_dro
+batching:
+  sampler: fixed
+dro:
+  mode: naive
+  step_size: 1.0e-3

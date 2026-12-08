@@ -1,0 +1,5 @@
+# Packages missing from the Kaggle Python image. torch/transformers/soundfile/pyarrow/pandas come preinstalled
+# and are intentionally NOT listed so the CUDA build of torch is never replaced.
+jiwer>=3.0,<5
+omegaconf>=2.3,<2.5
+soxr>=0.3

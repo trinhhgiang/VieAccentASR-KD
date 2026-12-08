@@ -1,0 +1,2 @@
+# E0: teacher fine-tuned with plain ERM (mixed-group, duration-packed batches)
+experiment: teacher_erm

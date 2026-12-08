@@ -1,0 +1,9 @@
+# E2: CTC-DRO (Bartelds et al.) - single-group, duration-matched batches + smoothed group-weight update.
+experiment: teacher_ctc_dro
+batching:
+  sampler: group_duration
+dro:
+  mode: ctc_dro
+  step_size: 1.0e-4
+  smoothing: 0.1
+  group_reduction: sum

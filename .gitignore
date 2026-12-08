@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# Data and artifacts (ViMD is CC-BY-NC-ND: never commit audio or derived data)
+/data/
+/outputs/
+# generated tables/plots; commit final results deliberately with `git add -f`
+/reports/
+*.flac
+*.wav
+*.parquet
+*.pt
+*.bin
+*.safetensors
+*.ckpt
+
+# Notebooks / tooling
+.ipynb_checkpoints/
+wandb/
+
+# Secrets
+kaggle.json
+.env
+*.token

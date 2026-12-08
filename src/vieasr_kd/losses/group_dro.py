@@ -1,0 +1,91 @@
+"""Group weighting of per-utterance losses: ERM, group DRO (Sagawa et al., 2019) and CTC-DRO.
+
+The ctc_dro mode follows `DROCTCLoss` from https://github.com/Bartelds/ctc-dro (Apache License 2.0,
+Copyright the CTC-DRO authors), modified to be loss-agnostic (it weights any per-utterance loss, which is what
+group-robust KD needs), to use the model's real blank index outside this module, to work in log space, and to
+expose its state for checkpoint/resume. Algorithm as in the original:
+
+  * every batch: the per-utterance losses of each group present are reduced (sum by default) and stored;
+  * once every group has been seen at least once: for each group, L_g = mean of its stored batch values,
+      q_g <- q_g * exp(step * L_g / (q_g + smoothing))     (smoothing > 0)
+      q_g <- q_g * exp(step * L_g)                          (smoothing == 0)
+    then q <- (q + eps) / sum(q + eps) and the stored values are cleared;
+  * returned loss: mean_i( loss_i * q_{g_i} * G ).
+
+naive mode is the online group DRO update of Sagawa et al.: group-mean losses of the batch,
+q <- q * exp(step * L) (absent groups have L = 0), normalise, loss = sum_g q_g L_g.
+"""
+
+from __future__ import annotations
+
+import torch
+
+
+class GroupWeighter:
+    def __init__(self, num_groups: int, mode: str = "none", step_size: float = 1e-4, smoothing: float = 0.0,
+                 group_reduction: str = "sum", q_epsilon: float = 1e-10):
+        if mode not in {"none", "naive", "ctc_dro"}:
+            raise ValueError(f"unknown mode {mode!r}")
+        if group_reduction not in {"sum", "mean"}:
+            raise ValueError(f"unknown group_reduction {group_reduction!r}")
+        self.G = num_groups
+        self.mode = mode
+        self.step_size = step_size
+        self.smoothing = smoothing
+        self.group_reduction = group_reduction
+        self.eps = q_epsilon
+        self.q = torch.full((num_groups,), 1.0 / num_groups, dtype=torch.float64)
+        self.pending: list[list[float]] = [[] for _ in range(num_groups)]
+        self.num_updates = 0
+
+    def __call__(self, per_utt: torch.Tensor, group_ids: torch.Tensor) -> torch.Tensor:
+        if self.mode == "none":
+            return per_utt.mean()
+        if self.mode == "naive":
+            return self._naive(per_utt, group_ids)
+        return self._ctc_dro(per_utt, group_ids)
+
+    def _normalise_from_log(self, log_q: torch.Tensor) -> None:
+        # Same result as the original q <- (q*exp(d) + eps) / sum(q*exp(d) + eps), computed with the max
+        # factored out so large losses cannot overflow exp().
+        m = log_q.max()
+        q = torch.exp(log_q - m) + self.eps * torch.exp(-m)
+        self.q = q / q.sum()
+
+    def _naive(self, per_utt: torch.Tensor, group_ids: torch.Tensor) -> torch.Tensor:
+        G = self.G
+        sums = torch.zeros(G, device=per_utt.device, dtype=per_utt.dtype).index_add(0, group_ids, per_utt)
+        counts = torch.zeros(G, device=per_utt.device, dtype=per_utt.dtype).index_add(
+            0, group_ids, torch.ones_like(per_utt))
+        group_loss = sums / counts.clamp_min(1.0)
+        with torch.no_grad():
+            self._normalise_from_log(self.q.log() + self.step_size * group_loss.detach().double().cpu())
+            self.num_updates += 1
+        return (group_loss * self.q.to(per_utt.device, per_utt.dtype)).sum()
+
+    def _ctc_dro(self, per_utt: torch.Tensor, group_ids: torch.Tensor) -> torch.Tensor:
+        with torch.no_grad():
+            values = per_utt.detach().double().cpu()
+            gids = group_ids.cpu()
+            for g in gids.unique().tolist():
+                v = values[gids == g]
+                self.pending[g].append(float(v.sum() if self.group_reduction == "sum" else v.mean()))
+            if all(self.pending):
+                update = torch.tensor([sum(p) / len(p) for p in self.pending], dtype=torch.float64)
+                if self.smoothing > 0:
+                    delta = self.step_size * update / (self.q + self.smoothing)
+                else:
+                    delta = self.step_size * update
+                self._normalise_from_log(self.q.log() + delta)
+                self.pending = [[] for _ in range(self.G)]
+                self.num_updates += 1
+        weights = (self.q * self.G).to(per_utt.device, per_utt.dtype)[group_ids]
+        return (per_utt * weights).mean()
+
+    def state_dict(self) -> dict:
+        return {"q": self.q.clone(), "pending": [list(p) for p in self.pending], "num_updates": self.num_updates}
+
+    def load_state_dict(self, state: dict) -> None:
+        self.q = state["q"].clone().double()
+        self.pending = [list(p) for p in state["pending"]]
+        self.num_updates = int(state["num_updates"])

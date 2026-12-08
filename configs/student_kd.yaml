@@ -1,0 +1,11 @@
+# E4: standard (group-agnostic) CARL-style KD from the CTC-DRO teacher.
+# Baselines B / C via overrides: --set kd.w_feature=0  (logit only)  |  --set kd.w_logit=0  (feature only)
+experiment: student_kd
+model:
+  init_from: ${oc.env:TEACHER_CKPT,null}
+  student_keep_layers: [2, 5, 8, 11]
+  layerdrop: 0.0
+optim:
+  lr: 1.0e-4
+kd:
+  enabled: true

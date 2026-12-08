@@ -1,0 +1,8 @@
+# E3: 4-layer student initialised from the CTC-DRO teacher, trained on hard labels only (no KD).
+experiment: student_hard
+model:
+  init_from: ${oc.env:TEACHER_CKPT,null}
+  student_keep_layers: [2, 5, 8, 11]
+  layerdrop: 0.0
+optim:
+  lr: 1.0e-4

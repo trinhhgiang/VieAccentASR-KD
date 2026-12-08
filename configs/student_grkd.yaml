@@ -1,0 +1,21 @@
+# E5: group-robust KD - the CTC-DRO weighting applied to the per-utterance *combined KD* loss.
+# Ablations: --set batching.sampler=fixed (A1, no duration matching) | --set dro.smoothing=0 (A2)
+#            --set dro.group_reduction=mean (A3)
+experiment: student_grkd
+model:
+  init_from: ${oc.env:TEACHER_CKPT,null}
+  student_keep_layers: [2, 5, 8, 11]
+  layerdrop: 0.0
+optim:
+  lr: 1.0e-4
+kd:
+  enabled: true
+batching:
+  sampler: group_duration
+dro:
+  mode: ctc_dro
+  # Per-utterance combined KD losses are several times larger than a fine-tuned teacher's CTC losses (measured
+  # ~4-10x early in training), so the same step size moves q much faster: sweep {1e-5, 3e-5, 1e-4}.
+  step_size: 1.0e-4
+  smoothing: 0.1
+  group_reduction: sum
