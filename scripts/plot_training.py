@@ -48,9 +48,25 @@ def style_axes(ax) -> None:
     ax.set_axisbelow(True)
 
 
-def end_label(ax, x, y, text, color) -> None:
+def end_label(ax, x, y, text, color, y_text=None) -> None:
+    """Dot at the series end and its name just right of it; y_text moves the name (not the dot) to avoid overlap."""
     ax.plot([x], [y], "o", color=color, markersize=5, markeredgecolor="white", markeredgewidth=1.5, zorder=3)
-    ax.annotate(text, (x, y), xytext=(6, 0), textcoords="offset points", va="center", fontsize=9, color=TEXT)
+    dx = 0.02 * (ax.get_xlim()[1] - ax.get_xlim()[0])
+    ax.annotate(text, (x, y), xytext=(x + dx, y if y_text is None else y_text), textcoords="data",
+                va="center", fontsize=9, color=TEXT, annotation_clip=False)
+
+
+def spread(ys: list[float], min_gap: float) -> list[float]:
+    """Label positions: same order as ys, at least min_gap apart, as close to ys as possible."""
+    order = sorted(range(len(ys)), key=lambda i: ys[i])
+    pos = [ys[i] for i in order]
+    for k in range(1, len(pos)):
+        pos[k] = max(pos[k], pos[k - 1] + min_gap)
+    shift = (sum(pos) - sum(ys[i] for i in order)) / len(pos)   # recentre the block on the data
+    out = [0.0] * len(ys)
+    for k, i in enumerate(order):
+        out[i] = pos[k] - shift
+    return out
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -61,6 +77,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--groups", nargs="+", default=["North", "Central", "South"], help="order of q in the log")
     ap.add_argument("--baseline", type=Path, help="metrics.json of the zero-shot model (horizontal reference)")
     ap.add_argument("--smooth", type=int, default=10, help="rolling window over logged q values")
+    ap.add_argument("--q-title", default="(b) Trọng số nhóm q của CTC-DRO (trung bình trượt)",
+                    help="title of the q panel")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args(argv)
     if len(args.labels) != len(args.runs):
@@ -86,12 +104,15 @@ def main(argv: list[str] | None = None) -> None:
 
     tr = [r for r in read_log(args.q_run) if r.get("type") == "train" and "q" in r]
     steps = [r["step"] for r in tr]
+    curves = [rolling([r["q"][g] for r in tr], args.smooth) for g in range(len(args.groups))]
     for g, name in enumerate(args.groups):
-        ys = rolling([r["q"][g] for r in tr], args.smooth)
-        b.plot(steps, ys, STYLES[g], color=SERIES[g], linewidth=2, label=GROUPS_VI.get(name, name))
-        end_label(b, steps[-1], ys[-1], GROUPS_VI.get(name, name), SERIES[g])
+        b.plot(steps, curves[g], STYLES[g], color=SERIES[g], linewidth=2, label=GROUPS_VI.get(name, name))
+    lo, hi = min(min(c) for c in curves), max(max(c) for c in curves)
+    label_y = spread([c[-1] for c in curves], 0.07 * (hi - lo))
+    for g, name in enumerate(args.groups):
+        end_label(b, steps[-1], curves[g][-1], GROUPS_VI.get(name, name), SERIES[g], label_y[g])
     b.axhline(1 / len(args.groups), color=MUTED, linewidth=1, linestyle=":")
-    b.set_title("(b) Trọng số nhóm q của CTC-DRO (trung bình trượt)", fontsize=10, color=TEXT, loc="left")
+    b.set_title(args.q_title, fontsize=10, color=TEXT, loc="left")
     b.set_xlabel("bước tối ưu", fontsize=9, color=MUTED)
     b.legend(frameon=False, fontsize=9, loc="upper center", bbox_to_anchor=(0.5, -0.18), ncol=3)
     style_axes(b)
