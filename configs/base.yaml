@@ -16,7 +16,7 @@ data:
 audio:
   sample_rate: 16000
   min_seconds: 1.0
-  max_seconds: 32.0     # ViMD max observed ~30.8 s; keep every utterance
+  max_seconds: 36.0     # full ViMD (C0, 08/12/2026): max 35.28 s, 6 utts > 32 s incl. 1 in test; keep every utterance
 
 group:
   key: region           # manifest column defining fairness groups
