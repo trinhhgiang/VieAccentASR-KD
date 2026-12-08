@@ -30,7 +30,7 @@ Ablation trên E5 (chỉ đổi config): `batching.sampler=fixed` (bỏ length-m
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest            # 62 test (unit + smoke end-to-end), chạy CPU, không cần tải model/dữ liệu
+pytest            # 67 test (unit + smoke end-to-end), chạy CPU, không cần tải model/dữ liệu
 ```
 
 ## Chạy pipeline
