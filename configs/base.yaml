@@ -52,6 +52,7 @@ dro:
   smoothing: 0.1        # ctc_dro only; 0 disables smoothing
   group_reduction: sum  # ctc_dro only; sum (paper) | mean (ablation)
   q_epsilon: 1.0e-10
+  signal: loss          # loss | ctc: what drives the q update (ctc = hard-label CTC even when training on KD loss)
 
 kd:
   enabled: false

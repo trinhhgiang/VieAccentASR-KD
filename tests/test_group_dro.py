@@ -128,3 +128,30 @@ def test_state_roundtrip():
     for losses, gids in _batches(seed=1, n=5):
         assert float(a(losses, gids)) == float(b(losses, gids))
     assert torch.equal(a.q, b.q)
+
+
+@pytest.mark.parametrize("mode", ["ctc_dro", "naive"])
+def test_signal_drives_q_but_loss_is_weighted(mode):
+    # The loss is largest for group 0 (e.g. long utterances -> large KL) while the signal (CTC) is largest for
+    # group 1: q must follow the signal, and the gradient must still flow through the loss.
+    w = GroupWeighter(2, mode, step_size=1e-2, smoothing=0.1)
+    gids = torch.tensor([0, 1])
+    for _ in range(5):
+        loss = torch.tensor([500.0, 50.0], requires_grad=True)
+        out = w(loss, gids, signal=torch.tensor([10.0, 200.0]))
+    assert int(w.q.argmax()) == 1
+    out.backward()
+    assert loss.grad is not None and (loss.grad > 0).all()
+
+
+def test_signal_none_equals_signal_is_loss():
+    a, b = (GroupWeighter(3, "ctc_dro", step_size=1e-2, smoothing=0.1) for _ in range(2))
+    for losses, gids in _batches(n=6):
+        a(losses, gids)
+        b(losses, gids, signal=losses.clone())
+    assert torch.equal(a.q, b.q)
+
+
+def test_signal_shape_mismatch_raises():
+    with pytest.raises(ValueError):
+        GroupWeighter(2, "ctc_dro")(torch.ones(3), torch.tensor([0, 1, 0]), signal=torch.ones(2))

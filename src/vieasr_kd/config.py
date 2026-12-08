@@ -9,6 +9,7 @@ from omegaconf import DictConfig, OmegaConf
 
 SAMPLERS = {"duration", "group_duration", "fixed"}
 DRO_MODES = {"none", "naive", "ctc_dro"}
+DRO_SIGNALS = {"loss", "ctc"}
 GROUP_REDUCTIONS = {"sum", "mean"}
 
 DEBUG_OVERRIDES = {
@@ -78,6 +79,8 @@ def validate(cfg: DictConfig) -> None:
         errors.append(f"dro.mode must be one of {sorted(DRO_MODES)}, got {cfg.dro.mode!r}")
     if cfg.dro.group_reduction not in GROUP_REDUCTIONS:
         errors.append(f"dro.group_reduction must be one of {sorted(GROUP_REDUCTIONS)}")
+    if cfg.dro.get("signal", "loss") not in DRO_SIGNALS:
+        errors.append(f"dro.signal must be one of {sorted(DRO_SIGNALS)}, got {cfg.dro.signal!r}")
     if cfg.kd.enabled and not cfg.model.student_keep_layers:
         errors.append("kd.enabled requires model.student_keep_layers")
     if cfg.model.student_keep_layers and not cfg.model.init_from and not cfg.debug:

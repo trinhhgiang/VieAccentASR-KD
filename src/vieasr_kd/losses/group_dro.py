@@ -12,6 +12,10 @@ expose its state for checkpoint/resume. Algorithm as in the original:
     then q <- (q + eps) / sum(q + eps) and the stored values are cleared;
   * returned loss: mean_i( loss_i * q_{g_i} * G ).
 
+`signal` (optional, same shape as the loss): the values that drive the q update, while the returned loss still
+weights the per-utterance loss. Group-robust KD passes the hard-label CTC here so q tracks which group the student
+transcribes worst, not which group has the largest KL (that grows with utterance length, not difficulty).
+
 naive mode is the online group DRO update of Sagawa et al.: group-mean losses of the batch,
 q <- q * exp(step * L) (absent groups have L = 0), normalise, loss = sum_g q_g L_g.
 """
@@ -38,12 +42,15 @@ class GroupWeighter:
         self.pending: list[list[float]] = [[] for _ in range(num_groups)]
         self.num_updates = 0
 
-    def __call__(self, per_utt: torch.Tensor, group_ids: torch.Tensor) -> torch.Tensor:
+    def __call__(self, per_utt: torch.Tensor, group_ids: torch.Tensor,
+                 signal: torch.Tensor | None = None) -> torch.Tensor:
+        if signal is not None and signal.shape != per_utt.shape:
+            raise ValueError(f"signal shape {tuple(signal.shape)} != loss shape {tuple(per_utt.shape)}")
         if self.mode == "none":
             return per_utt.mean()
         if self.mode == "naive":
-            return self._naive(per_utt, group_ids)
-        return self._ctc_dro(per_utt, group_ids)
+            return self._naive(per_utt, group_ids, signal)
+        return self._ctc_dro(per_utt, group_ids, signal)
 
     def _normalise_from_log(self, log_q: torch.Tensor) -> None:
         # Same result as the original q <- (q*exp(d) + eps) / sum(q*exp(d) + eps), computed with the max
@@ -52,20 +59,26 @@ class GroupWeighter:
         q = torch.exp(log_q - m) + self.eps * torch.exp(-m)
         self.q = q / q.sum()
 
-    def _naive(self, per_utt: torch.Tensor, group_ids: torch.Tensor) -> torch.Tensor:
+    def _naive(self, per_utt: torch.Tensor, group_ids: torch.Tensor,
+               signal: torch.Tensor | None = None) -> torch.Tensor:
         G = self.G
-        sums = torch.zeros(G, device=per_utt.device, dtype=per_utt.dtype).index_add(0, group_ids, per_utt)
         counts = torch.zeros(G, device=per_utt.device, dtype=per_utt.dtype).index_add(
             0, group_ids, torch.ones_like(per_utt))
-        group_loss = sums / counts.clamp_min(1.0)
+
+        def group_mean(v: torch.Tensor) -> torch.Tensor:
+            return torch.zeros(G, device=v.device, dtype=v.dtype).index_add(0, group_ids, v) / counts.clamp_min(1.0)
+
+        group_loss = group_mean(per_utt)
+        drive = group_loss if signal is None else group_mean(signal.to(per_utt.dtype))
         with torch.no_grad():
-            self._normalise_from_log(self.q.log() + self.step_size * group_loss.detach().double().cpu())
+            self._normalise_from_log(self.q.log() + self.step_size * drive.detach().double().cpu())
             self.num_updates += 1
         return (group_loss * self.q.to(per_utt.device, per_utt.dtype)).sum()
 
-    def _ctc_dro(self, per_utt: torch.Tensor, group_ids: torch.Tensor) -> torch.Tensor:
+    def _ctc_dro(self, per_utt: torch.Tensor, group_ids: torch.Tensor,
+                 signal: torch.Tensor | None = None) -> torch.Tensor:
         with torch.no_grad():
-            values = per_utt.detach().double().cpu()
+            values = (per_utt if signal is None else signal).detach().double().cpu()
             gids = group_ids.cpu()
             for g in gids.unique().tolist():
                 v = values[gids == g]

@@ -137,7 +137,8 @@ def compute_losses(cfg, model, teacher, batch, device, weighter: GroupWeighter, 
         per_utt = combined_kd_per_utt(ctc, kl, feat, cfg.kd.alpha_ctc, cfg.kd.w_logit, cfg.kd.w_feature)
     # Group weighting sees raw per-utterance values (what the DRO step sizes are calibrated for); the scalar
     # used for backprop is then normalised per output frame so its scale does not depend on batch length.
-    weighted = weighter(per_utt, gids)
+    signal = ctc if cfg.dro.get("signal", "loss") == "ctc" else None   # "loss": q follows the trained loss itself
+    weighted = weighter(per_utt, gids, signal)
     loss = weighted * len(per_utt) / frames.sum().clamp_min(1)
     stats["loss_per_utt"] = per_utt.detach().mean().item()
     return loss, stats
