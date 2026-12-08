@@ -30,7 +30,7 @@ Ablation trên E5 (chỉ đổi config): `batching.sampler=fixed` (bỏ length-m
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest            # 51 test (unit + smoke end-to-end), chạy CPU, không cần tải model/dữ liệu
+pytest            # 60 test (unit + smoke end-to-end), chạy CPU, không cần tải model/dữ liệu
 ```
 
 ## Chạy pipeline
@@ -81,6 +81,15 @@ Smoke test nhanh trên CPU (model tí hon, không tải gì): thêm `--set debug
 Kaggle CLI (tuỳ chọn): sửa `id`/`dataset_sources` trong `kaggle/*/kernel-metadata.json`, rồi
 `kaggle kernels push -p kaggle/train`, `kaggle kernels status <user>/vieasr-kd-train`,
 `kaggle kernels output <user>/vieasr-kd-train -p outputs/`.
+
+## Demo web và bộ kiểm thử thực tế (Nội dung 6)
+
+- `demo/app.py` (Gradio): thu âm/tải tệp → văn bản từ teacher và student INT8, RTF, WER nếu có câu tham chiếu, form
+  đánh giá 1–5; audio chỉ lưu khi người dùng đồng ý. Chạy: `pip install -e ".[demo]" && python demo/app.py`.
+  Đưa lên HF Space private: `demo/README.md`.
+- `fieldtest/`: 60 câu đọc, phiếu đồng ý (Luật 91/2025/QH15), quy trình thu âm, phiếu khảo sát.
+  `scripts/build_field_manifest.py` → `python -m vieasr_kd.evaluate --run <run> --split field --data-root data/field16k`.
+- Lịch chạy Kaggle theo mức ưu tiên: `kaggle/RUNBOOK.md`. `aggregate_results.py --latex` xuất bảng cho báo cáo.
 
 ## Cấu trúc
 

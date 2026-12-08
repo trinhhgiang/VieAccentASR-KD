@@ -1,0 +1,66 @@
+# id	text  — 60 câu đọc cho bộ kiểm thử thực tế (số viết bằng chữ, như ViMD)
+# Nhóm A (S001–S012): đủ 6 thanh điệu; hỏi/ngã (Trung, Nam thường nhập làm một)
+S001	Ba bà già đi chợ mua cá, mua rau và một ít khoai.
+S002	Bố mẹ tôi ở quê vẫn thường dậy sớm để ra đồng.
+S003	Cô ấy nghĩ rằng ngày mai trời sẽ không mưa nữa.
+S004	Đứa bé ngã xuống nhưng không khóc, chỉ đứng dậy và cười.
+S005	Anh hãy giữ gìn sức khỏe và nghỉ ngơi đầy đủ.
+S006	Mỗi buổi sáng, ông nội đọc báo và uống một tách trà.
+S007	Chị Hoa vừa mở một quán phở nhỏ ở đầu ngõ.
+S008	Cuốn sổ cũ nằm lẫn trong đống giấy tờ trên kệ sách.
+S009	Những ngày cuối năm, phố xá đông đúc và rộn ràng hơn.
+S010	Tôi đã gửi thư cho bạn từ tuần trước mà chưa thấy hồi âm.
+S011	Hãy để chiếc ghế gỗ ở cạnh cửa sổ cho thoáng.
+S012	Cái cây ấy đã lớn lên rất nhanh sau mùa mưa bão.
+# Nhóm B (S013–S024): phụ âm đầu dễ lẫn — tr/ch, s/x, r/d/gi, l/n, v/d
+S013	Trời chiều chuyển gió, chị Trang vội che chắn chuồng trâu.
+S014	Xe xích lô chở khách đi xem sông Sài Gòn.
+S015	Sương sớm phủ trắng cánh đồng xanh ở xóm trên.
+S016	Rau răm, rau diếp và rau dền được rửa sạch rồi để ráo.
+S017	Gia đình ông Dũng vừa dọn về nhà mới gần ga.
+S018	Nắng lên, lũ trẻ nô đùa trên bãi cỏ non ven làng.
+S019	Lan nói rằng năm nay lúa nếp được mùa hơn năm ngoái.
+S020	Vợ chồng anh Vinh về quê dự đám cưới em gái.
+S021	Dì Vân đi dạo dọc bờ đê vào buổi chiều.
+S022	Chiếc trống trường vang lên báo hiệu giờ ra chơi.
+S023	Ông ấy rất say mê sưu tầm tem thư xưa.
+S024	Năm nào làng cũng tổ chức lễ hội vào tháng giêng.
+# Nhóm C (S025–S036): vần cuối dễ lẫn ở giọng Nam/Trung — n/ng, t/c, an/ang, ăn/ăng, ên/ênh, ưu/iu, ươn/ương
+S025	Con đường làng uốn lượn quanh cánh đồng lúa vàng.
+S026	Bạn Ngân mang bánh ngọt sang biếu bác hàng xóm.
+S027	Mặt trời mọc muộn, mặt hồ phẳng lặng như tấm gương.
+S028	Tiếng chuông nhà thờ ngân vang khắp thôn xóm.
+S029	Anh ấy bắt được một con cá rất lớn ở bến sông.
+S030	Bức tranh treo trên tường vẽ cảnh hoàng hôn trên biển.
+S031	Mình hẹn nhau ở cổng trường lúc bảy giờ tối.
+S032	Lênh đênh trên sông nước, chiếc thuyền con trôi chậm.
+S033	Vườn nhà bà trồng nhiều loại cây ăn trái.
+S034	Chúng tôi lặng lẽ ngắm dòng sông trong đêm trăng.
+S035	Cô giáo khen bạn Thắng chăm chỉ và cẩn thận.
+S036	Mưu sinh nơi thành phố, anh vẫn nhớ hương lúa quê nhà.
+# Nhóm D (S037–S048): tên riêng, địa danh ba miền (lỗi tên riêng — PGNV Nội dung 5)
+S037	Tôi sinh ra ở Nam Định và lớn lên ở Hà Nội.
+S038	Cố đô Huế nằm bên bờ sông Hương thơ mộng.
+S039	Chợ nổi Cái Răng là điểm đến nổi tiếng của Cần Thơ.
+S040	Vịnh Hạ Long thuộc tỉnh Quảng Ninh.
+S041	Phố cổ Hội An về đêm lung linh ánh đèn lồng.
+S042	Mùa hoa cà phê ở Buôn Ma Thuột nở trắng đồi.
+S043	Đèo Hải Vân nối liền Thừa Thiên Huế với Đà Nẵng.
+S044	Anh Nguyễn Văn Phúc làm việc ở thành phố Hồ Chí Minh.
+S045	Chị Trần Thị Thu Hà là giáo viên ở Nghệ An.
+S046	Gia đình ông Lê Quang Vinh sống ở Bến Tre đã lâu.
+S047	Sân bay Tân Sơn Nhất đông khách vào dịp Tết.
+S048	Từ Quy Nhơn ra Quảng Bình mất khoảng một ngày đi xe.
+# Nhóm E (S049–S060): câu kiểu tổng đài/trợ lý giọng nói (bối cảnh ứng dụng — PGNV mục 3.5)
+S049	Tôi muốn kiểm tra số dư tài khoản của mình.
+S050	Làm ơn chuyển máy cho bộ phận chăm sóc khách hàng.
+S051	Đặt cho tôi một lịch hẹn khám bệnh vào sáng thứ hai.
+S052	Hôm nay thời tiết ở Đà Lạt thế nào?
+S053	Tôi bị mất thẻ ngân hàng, cần khóa thẻ ngay.
+S054	Bật đèn phòng khách và tắt quạt trong phòng ngủ.
+S055	Gọi điện cho mẹ giúp tôi.
+S056	Đơn hàng của tôi đã được giao đến đâu rồi?
+S057	Tôi muốn đổi gói cước điện thoại sang gói rẻ hơn.
+S058	Chỉ đường giúp tôi đến bệnh viện gần nhất.
+S059	Nhắc tôi uống thuốc lúc tám giờ tối nay.
+S060	Cho tôi hỏi giờ mở cửa của bưu điện trung tâm.

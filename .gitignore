@@ -29,3 +29,9 @@ wandb/
 kaggle.json
 .env
 *.token
+
+# Demo feedback (may contain consented voice recordings: personal data)
+/demo_feedback/
+/fieldtest/recordings/
+/fieldtest/speakers.csv
+/data/field16k/

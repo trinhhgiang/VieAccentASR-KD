@@ -1,0 +1,9 @@
+# Hugging Face Space (CPU basic). gradio itself is provided by the Space SDK (see README.md front matter).
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch>=2.1
+transformers>=4.40
+huggingface_hub>=0.23
+numpy>=1.24
+soundfile>=0.12
+soxr>=0.3
+jiwer>=3.0

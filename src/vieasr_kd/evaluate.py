@@ -75,7 +75,8 @@ def main(argv: list[str] | None = None) -> None:
     src.add_argument("--model", help="HF id or checkpoint dir, evaluated with --config")
     ap.add_argument("--checkpoint", default="best", help="best | last | explicit dir (with --run)")
     ap.add_argument("--config", default="configs/base.yaml", help="config for --model")
-    ap.add_argument("--split", default="valid", choices=["train", "valid", "test"])
+    ap.add_argument("--split", default="valid", choices=["train", "valid", "test", "field"],
+                    help="field = real-world recordings (scripts/build_field_manifest.py), use with --data-root")
     ap.add_argument("--final", action="store_true", help="required to score the test split")
     ap.add_argument("--out", help="output dir (default: <run>/eval/<split>)")
     ap.add_argument("--data-root", help="override paths.data_root")
