@@ -120,4 +120,5 @@ rsync -a kaggle_out/G1/outputs/teacher_ctc_dro_s0/best outputs/teacher_ctc_dro_s
 | G1 | 08/12 | E2 s0, E0 s0, B0 | ~2,7 h | ? | thầy 4000 bước: E2 ~1,65 s/bước (~1,85 h), E0 ~1,87 s/bước (~2,1 h); eval valid ~1 phút | chạy ở phiên **tương tác** (T4 ×2) → phải *Save Version* để G2 gắn output. ⇒ G2 xếp được 4 job/session (2 vòng ≈ 4,5–5 h) |
 | G2 | 08/12 | E3/E4/E5 s0, E5 η=3e-5 | ~3,3 h | ? | trò 4000 bước: E3 ~65 phút, E4/E5 ~91–108 phút (chạy thầy song song); WER valid ≈ 42% cả 4, còn giảm ở bước cuối | q của GR-KD bám KL (tỉ lệ độ dài câu) → dồn về Bắc; sửa ở G4 bằng `dro.signal=ctc` |
 | G3 | 08/12 | E2 s1, E2 s2, E1 s0, E0 s1 | ~4,5 h | ? | thầy như G1 (~1,9–2,1 h/job) | chạy sau G2 (Kaggle xếp hàng phiên GPU thứ hai); commit `e697df4` |
-| G4 | | E4 10k, E5 (q từ CTC) 10k, E3 10k (s0) | ước tính ~7,5 h | | | push 08/12, commit `49e10d8`, gắn output G1; chạy sau G3 |
+| G4 | 09/12 | E4 10k, E5 (q từ CTC) 10k, E3 10k (s0) | ~6,6 h | ? | E3 139 phút, E4 228, E5 248; WER valid E3 33,56 / E4 33,74 / E5 33,86 | E5−E4 gap −0,33 [−0,59; −0,06], worst −0,10 (ns); KD ≈ hard; q dồn về Trung. E4/E5 khác cả sampler → đối chứng ở G5 |
+| G5 | | `student_kd_gd_10k` s0, `student_kd_fullkl_10k` s0, `student_grkd_ctcq_10k` s1, `student_kd_gd_10k` s1 | ước tính ~8,5 h | | | push 09/12, commit `c3f019d`, gắn output G1; RQ4 = E5ctcq − kd_gd ở seed 0, 1 |
