@@ -1,5 +1,7 @@
 """Collect evaluate/benchmark outputs of many runs into the thesis tables and a Pareto plot.
 
+With --latex, copy <out>/table_<split>.tex to ../thesis_soict/generated/ and \\input it in Chapter 4.
+
     python scripts/aggregate_results.py --runs outputs/*/ --split valid --out reports/results \
         --compare student_kd student_grkd
 

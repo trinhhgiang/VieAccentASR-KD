@@ -1,5 +1,5 @@
 {
-  "id": "<your-kaggle-user>/vieasr-kd-train",
+  "id": "honggiangtrnh/vieasr-kd-train",
   "title": "VieAccentASR-KD train",
   "code_file": "notebook.ipynb",
   "language": "python",
@@ -8,9 +8,9 @@
   "enable_gpu": true,
   "machine_shape": "NvidiaTeslaT4",
   "enable_internet": true,
-  "dataset_sources": [
-    "<your-kaggle-user>/vimd-16k"
-  ],
+  "dataset_sources": [],
   "competition_sources": [],
-  "kernel_sources": []
+  "kernel_sources": [
+    "honggiangtrnh/vieasr-kd-prepare-vimd"
+  ]
 }

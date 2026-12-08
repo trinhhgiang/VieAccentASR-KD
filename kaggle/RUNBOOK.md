@@ -1,22 +1,30 @@
 # Runbook Kaggle — lịch chạy thí nghiệm (08/12 – 21/12/2026)
 
-Mỗi "session" = một lần *Save & Run All* notebook `kaggle/train/notebook.ipynb` trên **GPU T4 ×2**.
+Mỗi "session" = một notebook Kaggle riêng `honggiangtrnh/vieasr-kd-<session>` (riêng tư), sinh từ
+`kaggle/train/notebook.ipynb` bằng `kaggle/push_session.py`, chạy trên **GPU T4 ×2**. Mỗi session là một kernel riêng
+để session sau gắn được output của session trước qua `kernel_sources` (một kernel không gắn được output của chính nó).
 Notebook chạy `JOBS` theo cặp (mỗi GPU một job), sau đó tự `evaluate --split valid` + `benchmark` mọi run vừa
 train và chạy `aggregate_results`. Mọi số liệu dùng để chọn mô hình đều lấy trên **valid**; test chỉ chấm ở bước cuối.
 
 ## 0. Chuẩn bị một lần
 
-1. Repo GitHub **private** `giangthreact/VieAccentASR-KD` đã được push (xem `docs/11`).
-2. Kaggle → *Settings → Add-ons → Secrets*: thêm `GITHUB_TOKEN` (fine-grained token, quyền **Contents: Read-only** cho
-   đúng repo này). Bật secret trong cả hai notebook.
-3. Sửa `id` trong `kaggle/*/kernel-metadata.json` thành `<kaggle-user>/...` nếu dùng Kaggle CLI.
-4. Kiểm tra quota GPU còn lại ở *Settings → Accelerator quota* trước mỗi session. Quota tính theo **giờ session**
+1. Repo GitHub **public** `trinhhgiang/VieAccentASR-KD` (chỉ có mã; dữ liệu, checkpoint, âm thanh không bao giờ
+   commit) → notebook `git clone` không cần secret.
+2. Kaggle CLI đã cấu hình (`~/.kaggle/kaggle.json`, user `honggiangtrnh`); tài khoản đã xác minh số điện thoại để bật
+   Internet/GPU.
+3. Kiểm tra quota GPU còn lại ở *Settings → Accelerator quota* trước mỗi session. Quota tính theo **giờ session**
    (không theo số GPU) → luôn chạy 2 job song song.
+
+**Đẩy một session GPU:** `python kaggle/push_session.py g2 --after g1 --jobs student_hard:seed=0 student_kd:seed=0`
+(job = `<tên config>[:k=v,k=v]`). Kaggle CLI không chọn được T4 ×2, nên lần chạy tự động sau khi push dùng GPU mặc
+định và **dừng ngay** ở chốt `REQUIRE_GPUS = 2` (~1 phút). Sau đó mở notebook trên kaggle.com → *Accelerator:
+GPU T4 x2* → *Save & Run All*.
 
 ## 1. Session C0 — dữ liệu (CPU, không tốn quota GPU)
 
-`kaggle/prepare_data/notebook.ipynb`, Accelerator **None**, Internet **On** → *Save & Run All*.
-Xong: *Output → New Dataset* tên `vimd-16k`, **Private** (ViMD là CC-BY-NC-ND). Ghi lại bảng `prepare_summary.json`
+`kaggle kernels push -p kaggle/prepare_data` (Accelerator None, Internet On; chạy ngay sau khi push).
+Output của notebook này (`vimd-16k/`, ~6,5 GB) được các session GPU gắn trực tiếp qua `kernel_sources` — không cần tạo
+Dataset; notebook để **Private** (ViMD là CC-BY-NC-ND). Ghi lại bảng `prepare_summary.json`
 (số giờ / số utt / số speaker theo split × region) vào `docs/11`. Kiểm tra `speaker_overlap_across_splits = 0`.
 
 ## 2. Các session GPU (theo mức ưu tiên)
@@ -27,23 +35,19 @@ và lưu `last/` để chạy tiếp).
 
 ### P0 — MVP (bắt buộc, trả lời RQ1–RQ4, có checkpoint cho demo)
 
-**G1** — input: `vimd-16k`
+**G1** — input: output C0
 ```python
 JOBS = [
     {"config": "configs/teacher_ctc_dro.yaml", "set": ["seed=0"]},   # E2 s0 -> teacher cho mọi student
     {"config": "configs/teacher_erm.yaml",     "set": ["seed=0"]},   # E0 s0
 ]
 ```
-Thêm một ô cuối notebook để chạy **B0 zero-shot** (không train) — đặt tên theo quy ước `<exp>_s<seed>` để
-`aggregate_results` nhận:
-```python
-!cd /tmp/repo && python -m vieasr_kd.evaluate --model nguyenvulebinh/wav2vec2-base-vietnamese-250h \
-    --split valid --out /kaggle/working/outputs/b0_zeroshot_s0/eval/valid
-```
+Đẩy: `python kaggle/push_session.py g1 --jobs teacher_ctc_dro:seed=0 teacher_erm:seed=0 --b0` (`--b0` = đánh giá
+zero-shot B0 vào `outputs/b0_zeroshot_s0/eval/valid`).
 Sau G1: tải `outputs/*/train_log.jsonl`, `eval/valid/metrics.json`, `efficiency.json` về `VieAccentASR-KD/outputs/`
 (lệnh ở §4). **Ghi lại thời gian/step thực tế.**
 
-**G2** — input: `vimd-16k` + output của version G1 (notebook tự đặt `TEACHER_CKPT` từ `teacher_ctc_dro_s0/best`)
+**G2** — input: output C0 + output G1 (`--after g1`; notebook tự đặt `TEACHER_CKPT` từ `teacher_ctc_dro_s0/best`)
 ```python
 JOBS = [
     {"config": "configs/student_hard.yaml", "set": ["seed=0"]},   # E3 s0
@@ -60,7 +64,7 @@ Ghi quyết định vào `docs/11`. Các seed P1 của E5 dùng cấu hình đã
 
 ### P1 — đủ 3 seed theo PGNV cho cấu hình chính
 
-**G3** — input: `vimd-16k`
+**G3** — input: output C0
 ```python
 JOBS = [
     {"config": "configs/teacher_ctc_dro.yaml",   "set": ["seed=1"]},  # E2 s1
@@ -69,7 +73,7 @@ JOBS = [
     {"config": "configs/teacher_erm.yaml",       "set": ["seed=1"]},  # E0 s1
 ]
 ```
-**G4, G5** — input: `vimd-16k` + output G1 (teacher **luôn là `teacher_ctc_dro_s0`**, kể cả với seed student 1/2 —
+**G4, G5** — input: output C0 + output G1 (teacher **luôn là `teacher_ctc_dro_s0`**, kể cả với seed student 1/2 —
 seed chỉ thay đổi khởi tạo/thứ tự dữ liệu của student, giữ teacher cố định để tách biến):
 ```python
 JOBS = [{"config": c, "set": [f"seed={s}"]} for s in (1,)   # G5: (2,)
@@ -79,7 +83,7 @@ JOBS = [{"config": c, "set": [f"seed={s}"]} for s in (1,)   # G5: (2,)
 
 ### P2 — ablation và sweep (1 seed), chạy nếu còn quota
 
-**G6** — input: `vimd-16k` + output G1
+**G6** — input: output C0 + output G1
 ```python
 A = "configs/student_grkd.yaml"   # thêm cờ step_size của cấu hình E5 chính nếu khác mặc định
 JOBS = [

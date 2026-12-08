@@ -30,7 +30,7 @@ Ablation trên E5 (chỉ đổi config): `batching.sampler=fixed` (bỏ length-m
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest            # 60 test (unit + smoke end-to-end), chạy CPU, không cần tải model/dữ liệu
+pytest            # 62 test (unit + smoke end-to-end), chạy CPU, không cần tải model/dữ liệu
 ```
 
 ## Chạy pipeline
@@ -69,18 +69,20 @@ Smoke test nhanh trên CPU (model tí hon, không tải gì): thêm `--set debug
 
 ## Chạy trên Kaggle
 
-1. **Dữ liệu (một lần, CPU — không tốn quota GPU):** mở `kaggle/prepare_data/notebook.ipynb`, sửa `REPO`,
-   bật Internet, *Save & Run All*. Xong thì tạo **Dataset Private** `vimd-16k` từ output (license ViMD là ND).
-2. **Huấn luyện (GPU T4×2):** `kaggle/train/notebook.ipynb`, gắn dataset `vimd-16k`, sửa `JOBS`
-   (mỗi GPU một job, chạy song song). Đường dẫn dữ liệu được tự dò qua `manifest.csv` dưới `/kaggle/input`.
-3. **Student:** gắn thêm output của version notebook đã train `teacher_ctc_dro_s0` — notebook tự đặt `TEACHER_CKPT`.
-4. **Chạy tiếp khi hết giờ:** mỗi job tự lưu `last/` và thoát sau `runtime.time_budget_hours` (8.5 h). Gắn output
-   của version trước làm input rồi chạy lại — notebook tự thêm `runtime.resume_from`.
-5. Repo private: tạo Kaggle Secret `GITHUB_TOKEN`. Ghim `COMMIT` để tái lập; SHA được ghi vào `run_meta.json`.
+1. **Dữ liệu (một lần, CPU — không tốn quota GPU):** `kaggle kernels push -p kaggle/prepare_data` (notebook riêng tư
+   `<user>/vieasr-kd-prepare-vimd`). Output `vimd-16k/` được các session GPU gắn trực tiếp qua `kernel_sources`.
+2. **Huấn luyện (GPU T4×2):** mỗi session là một notebook riêng, đẩy bằng
+   `python kaggle/push_session.py g1 --jobs teacher_ctc_dro:seed=0 teacher_erm:seed=0 --b0`
+   (mỗi GPU một job, chạy song song). Đường dẫn dữ liệu được tự dò qua `manifest.csv` dưới `/kaggle/input`. CLI không
+   chọn được T4×2: lần chạy tự động dừng ngay ở chốt `REQUIRE_GPUS`, rồi mở notebook trên web → *GPU T4 x2* →
+   *Save & Run All*.
+3. **Student:** `--after g1` gắn output session đã train `teacher_ctc_dro_s0` — notebook tự đặt `TEACHER_CKPT`.
+4. **Chạy tiếp khi hết giờ:** mỗi job tự lưu `last/` và thoát sau `runtime.time_budget_hours` (8.5 h). Đẩy session mới
+   với cùng `--jobs` và `--after <session cũ>` — notebook tự thêm `runtime.resume_from`.
+5. Repo public nên không cần secret. Ghim `--commit <SHA>` để tái lập; SHA được ghi vào `run_meta.json`.
 
-Kaggle CLI (tuỳ chọn): sửa `id`/`dataset_sources` trong `kaggle/*/kernel-metadata.json`, rồi
-`kaggle kernels push -p kaggle/train`, `kaggle kernels status <user>/vieasr-kd-train`,
-`kaggle kernels output <user>/vieasr-kd-train -p outputs/`.
+Theo dõi và tải kết quả: `kaggle kernels status <user>/vieasr-kd-g1`,
+`kaggle kernels output <user>/vieasr-kd-g1 -p outputs/`.
 
 ## Demo web và bộ kiểm thử thực tế (Nội dung 6)
 
