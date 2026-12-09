@@ -271,6 +271,8 @@ def train(cfg) -> Path:
                 rec = {"type": "train", "step": step, "epoch": epoch, "lr": scheduler.get_last_lr()[0],
                        "grad_norm": float(grad_norm), "q": [round(float(x), 6) for x in weighter.q],
                        "elapsed_min": round((time.time() - start_time) / 60, 2), **running}
+                if device.type == "cuda":   # peak since the start of this process (all GPU memory, this device)
+                    rec["max_mem_gb"] = round(torch.cuda.max_memory_allocated(device) / 2**30, 3)
                 append_jsonl(rec, out / "train_log.jsonl")
                 log.info(f"step {step}/{total} ep {epoch} " + " ".join(
                     f"{k} {v:.4g}" for k, v in running.items()) + f" q {rec['q']}")

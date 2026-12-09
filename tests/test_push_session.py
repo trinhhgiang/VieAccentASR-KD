@@ -34,13 +34,26 @@ def test_build_eval_only_session(tmp_path):
     assert any("if EVAL_RUNS:" in c and "--final" in c for c in cells)  # eval-only cell scores the test split
 
 
+def test_build_diagnose_session(tmp_path):
+    runs = ["student_hard_10k_s0", "student_kd_10k_s0"]
+    out = mod.build("g7", [], ["g1", "g4"], b0=False, require_gpus=1, commit="abc", user="u", out=tmp_path,
+                    diagnose=runs)
+    cells = ["".join(c["source"]) for c in json.loads((out / "notebook.ipynb").read_text())["cells"]]
+    ns: dict = {}
+    exec(cells[1], ns)
+    assert ns["JOBS"] == [] and ns["EVAL_RUNS"] == [] and ns["DIAGNOSE"] == runs and ns["EVAL_SPLIT"] == "valid"
+    diag = [c for c in cells if c.startswith("if DIAGNOSE:")]
+    assert len(diag) == 1 and "vieasr_kd.diagnose" in diag[0] and "--final" not in diag[0]
+    assert any("glob.glob(\"/kaggle/working/outputs/*/eval\")" in c and "aggregate_results" in c for c in cells)
+
+
 def test_default_train_notebook_has_guard_and_g1_jobs():
     nb = json.loads((ROOT / "kaggle" / "train" / "notebook.ipynb").read_text())
     src = ["".join(c["source"]) for c in nb["cells"]]
     ns: dict = {}
     exec(src[1], ns)
     assert [j["config"] for j in ns["JOBS"]] == ["configs/teacher_ctc_dro.yaml", "configs/teacher_erm.yaml"]
-    assert "trinhhgiang" in ns["REPO"] and ns["EVAL_RUNS"] == []
+    assert "trinhhgiang" in ns["REPO"] and ns["EVAL_RUNS"] == [] and ns["DIAGNOSE"] == []
     assert any("REQUIRE_GPUS" in s and "raise RuntimeError" in s for s in src)
 
 
