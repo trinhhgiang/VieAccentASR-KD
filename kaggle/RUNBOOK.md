@@ -97,7 +97,12 @@ Sweep thêm (nếu còn): `dro.step_size=1.0e-5`, `kd.temperature ∈ {1, 4}` (m
 
 ## 3. Bước cuối (chỉ một lần, sau khi chốt cấu hình)
 
-Trên Kaggle (GPU) hoặc local (CPU, chậm hơn), cho các run cuối:
+Trên Kaggle, phiên chỉ chấm (không train) cho các checkpoint đã có trong output các phiên trước:
+```bash
+python kaggle/push_session.py g6 --after g1 g3 g4 g5 --b0 --split test --require-gpus 1 --commit <sha> \
+    --eval-runs teacher_ctc_dro_s0 teacher_ctc_dro_s1 ...
+```
+Hoặc trực tiếp (Kaggle GPU hoặc local CPU, chậm hơn), cho các run cuối:
 ```bash
 python -m vieasr_kd.evaluate --run outputs/<run> --split test --final
 ```
@@ -121,4 +126,5 @@ rsync -a kaggle_out/G1/outputs/teacher_ctc_dro_s0/best outputs/teacher_ctc_dro_s
 | G2 | 08/12 | E3/E4/E5 s0, E5 η=3e-5 | ~3,3 h | ? | trò 4000 bước: E3 ~65 phút, E4/E5 ~91–108 phút (chạy thầy song song); WER valid ≈ 42% cả 4, còn giảm ở bước cuối | q của GR-KD bám KL (tỉ lệ độ dài câu) → dồn về Bắc; sửa ở G4 bằng `dro.signal=ctc` |
 | G3 | 08/12 | E2 s1, E2 s2, E1 s0, E0 s1 | ~4,5 h | ? | thầy như G1 (~1,9–2,1 h/job) | chạy sau G2 (Kaggle xếp hàng phiên GPU thứ hai); commit `e697df4` |
 | G4 | 09/12 | E4 10k, E5 (q từ CTC) 10k, E3 10k (s0) | ~6,6 h | ? | E3 139 phút, E4 228, E5 248; WER valid E3 33,56 / E4 33,74 / E5 33,86 | E5−E4 gap −0,33 [−0,59; −0,06], worst −0,10 (ns); KD ≈ hard; q dồn về Trung. E4/E5 khác cả sampler → đối chứng ở G5 |
-| G5 | | `student_kd_gd_10k` s0, `student_kd_fullkl_10k` s0, `student_grkd_ctcq_10k` s1, `student_kd_gd_10k` s1 | ước tính ~8,5 h | | | push 09/12, commit `c3f019d`, gắn output G1; RQ4 = E5ctcq − kd_gd ở seed 0, 1 |
+| G5 | 09/12 | `student_kd_gd_10k` s0, `student_kd_fullkl_10k` s0, `student_grkd_ctcq_10k` s1, `student_kd_gd_10k` s1 | ~8,4 h | ? | ~250 phút/lượt (2 job song song) | E5−E4b gap −0,31 [−0,43; −0,20] (s0), −0,25 [−0,37; −0,13] (s1), worst ns; 77–88% mức thu hẹp do Bắc kém đi (+0,22–0,24, có ý nghĩa). E4b ≈ E4 (sampler không ảnh hưởng). fullkl worst +1,50 [1,20; 1,82] → không chạy lại |
+| G6 | | chấm test `--final`: B0 + 13 run (thầy E0/E1/E2 mọi seed, trò 10k) | ước tính ~0,5 h | | | push 09/12, commit `6e3d4f5`, `--eval-runs`, 1 GPU; kiểm tra chéo valid của E2 s0 trước khi chấm |
