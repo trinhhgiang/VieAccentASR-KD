@@ -205,7 +205,7 @@ def d4_grad_terms(student, teacher, run_cfg, df: pd.DataFrame, data_root: str, p
                                   batch["label_lengths"].to(device), blank)}
         if "kl" in terms:
             raw["kl"] = logit_kl_per_utt(out.logits, t_out.logits, mask, kd.temperature, blank,
-                                         kd.blank_elimination)
+                                         kd.blank_elimination, int(kd.get("blank_neighbors", 0)))
         if "feat" in terms:
             raw["feat"] = feature_cosine_per_utt(out.hidden_states, t_out.hidden_states, layer_map, mask)
         denom = frames.sum().clamp_min(1)

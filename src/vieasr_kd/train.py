@@ -33,6 +33,7 @@ from vieasr_kd.losses.kd import (
     ctc_per_utt,
     feature_cosine_per_utt,
     frame_mask,
+    kl_frame_selection,
     logit_kl_per_utt,
 )
 from vieasr_kd.models.student import build_student, hidden_layer_map
@@ -128,9 +129,12 @@ def compute_losses(cfg, model, teacher, batch, device, weighter: GroupWeighter, 
         mask = frame_mask(frames, out.logits.shape[1])
         kl = feat = None
         if cfg.kd.w_logit > 0:
+            n_nb = int(cfg.kd.get("blank_neighbors", 0))
             kl = logit_kl_per_utt(out.logits, t_out.logits, mask, cfg.kd.temperature, blank,
-                                  cfg.kd.blank_elimination)
+                                  cfg.kd.blank_elimination, n_nb)
             stats["kl"] = kl.detach().mean().item()
+            sel = kl_frame_selection(t_out.logits, mask, blank, cfg.kd.blank_elimination, n_nb)
+            stats["kl_sel"] = (sel.sum() / mask.sum().clamp_min(1)).item()   # share of real frames under the KL
         if need_hidden:
             feat = feature_cosine_per_utt(out.hidden_states, t_out.hidden_states, layer_map, mask)
             stats["feat"] = feat.detach().mean().item()
@@ -200,8 +204,13 @@ def train(cfg) -> Path:
     total = int(cfg.optim.max_steps)
     scheduler = linear_schedule(optimizer, int(cfg.optim.warmup_ratio * total), total)
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
+    fixed_q = None
+    if cfg.dro.mode == "balanced":   # fixed q proportional to 1 / training hours: equal loss mass per group
+        hours = train_df.groupby(cfg.group.key)["duration"].sum().reindex(groups).to_numpy(dtype=float)
+        fixed_q = (1.0 / hours) / (1.0 / hours).sum()
+        log.info(f"balanced group weights q {dict(zip(groups, fixed_q.round(4).tolist(), strict=True))}")
     weighter = GroupWeighter(len(groups), cfg.dro.mode, cfg.dro.step_size, cfg.dro.smoothing,
-                             cfg.dro.group_reduction, cfg.dro.q_epsilon)
+                             cfg.dro.group_reduction, cfg.dro.q_epsilon, fixed_q=fixed_q)
     sampler = build_train_sampler(cfg.batching.sampler, train_ds.durations, train_ds.group_ids,
                                   cfg.batching.batch_seconds, cfg.batching.batch_size, cfg.seed)
     log.info(f"sampler {cfg.batching.sampler}: {len(sampler)} batches/epoch | dro {cfg.dro.mode}")

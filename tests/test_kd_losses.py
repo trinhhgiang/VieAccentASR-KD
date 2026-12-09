@@ -6,6 +6,7 @@ from vieasr_kd.losses.kd import (
     ctc_per_utt,
     feature_cosine_per_utt,
     frame_mask,
+    kl_frame_selection,
     logit_kl_per_utt,
 )
 
@@ -61,3 +62,41 @@ def test_combined_weights():
     assert combined_kd_per_utt(ctc, kl, feat, 0.5, 1.0, 1.0).item() == 5.0 + 2.0 + 2.0
     assert combined_kd_per_utt(ctc, kl, feat, 1.0, 1.0, 0.0).item() == 10.0
     assert combined_kd_per_utt(ctc, None, None, 0.5, 1.0, 1.0).item() == 5.0
+
+
+def _teacher_with_spikes(spikes, T=10, V=5):
+    t = torch.zeros(1, T, V)
+    t[0, :, BLANK] = 10.0
+    for f in spikes:
+        t[0, f, BLANK] = 0.0
+        t[0, f, 1] = 10.0
+    return t
+
+
+def test_blank_neighbors_zero_is_plain_blank_elimination():
+    torch.manual_seed(0)
+    t, s = torch.randn(2, 8, 5), torch.randn(2, 8, 5)
+    mask = frame_mask(torch.tensor([8, 5]), 8)
+    old = logit_kl_per_utt(s, t, mask, 2.0, BLANK, True)
+    assert torch.equal(logit_kl_per_utt(s, t, mask, 2.0, BLANK, True, 0), old)
+    assert torch.equal(kl_frame_selection(t, mask, BLANK, True, 0), mask & (t.argmax(-1) != BLANK))
+
+
+def test_blank_neighbors_widen_spikes_within_length():
+    t = _teacher_with_spikes([2, 3, 8])
+    mask = frame_mask(torch.tensor([9]), 10)   # frame 9 is padding
+    sel = kl_frame_selection(t, mask, BLANK, True, 1)[0].tolist()
+    assert sel == [False, True, True, True, True, False, False, True, True, False]
+    sel2 = kl_frame_selection(t, mask, BLANK, True, 2)[0].tolist()
+    assert sel2 == [True, True, True, True, True, True, True, True, True, False]
+    assert kl_frame_selection(t, mask, BLANK, False, 1).equal(mask)   # no elimination: every real frame
+
+
+def test_blank_neighbors_add_kl_on_neighbouring_blank_frames():
+    t = _teacher_with_spikes([4])
+    s = torch.zeros(1, 10, 5)                 # student never predicts blank: wrong on teacher-blank frames
+    mask = torch.ones(1, 10, dtype=torch.bool)
+    kl0 = logit_kl_per_utt(s, t, mask, 1.0, BLANK, True, 0)
+    kl1 = logit_kl_per_utt(s, t, mask, 1.0, BLANK, True, 1)
+    per_frame = logit_kl_per_utt(s, t, mask, 1.0, BLANK, False) / 10   # identical KL on every blank frame
+    assert torch.allclose(kl1 - kl0, 2 * per_frame, rtol=1e-4)

@@ -31,7 +31,9 @@ def test_teacher_runs_and_checkpoints(synthetic_data, tmp_path, config):
 
 
 @pytest.mark.parametrize("config,extra", [("student_hard", []), ("student_kd", []), ("student_grkd", []),
-                                          ("student_grkd", ["dro.signal=ctc"])])
+                                          ("student_grkd", ["dro.signal=ctc"]),
+                                          ("student_kd", ["kd.blank_neighbors=1"]),
+                                          ("student_kd", ["dro.mode=balanced"])])
 def test_student_runs(synthetic_data, tmp_path, config, extra):
     cfg = load_config(CONFIGS / f"{config}.yaml",
                       debug_overrides(synthetic_data, tmp_path, "model.student_keep_layers=[1,3]", *extra))
@@ -39,7 +41,9 @@ def test_student_runs(synthetic_data, tmp_path, config, extra):
     assert (run / "best").is_dir()
     entries = [r for r in _log(run) if r["type"] == "train"]
     if cfg.kd.enabled:
-        assert "kl" in entries[-1] and "feat" in entries[-1]
+        assert "kl" in entries[-1] and "feat" in entries[-1] and 0.0 <= entries[-1]["kl_sel"] <= 1.0
+    if cfg.dro.mode == "balanced":   # fixed q from training hours, never updated
+        assert len({tuple(r["q"]) for r in entries}) == 1 and entries[0]["q"] != [round(1 / 3, 6)] * 3
     from vieasr_kd.models.teacher import load_ctc_model
     assert load_ctc_model(str(run / "best"), freeze_feature_encoder=False).config.num_hidden_layers == 2
 

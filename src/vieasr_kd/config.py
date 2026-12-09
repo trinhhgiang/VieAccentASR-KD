@@ -8,7 +8,7 @@ from pathlib import Path
 from omegaconf import DictConfig, OmegaConf
 
 SAMPLERS = {"duration", "group_duration", "fixed"}
-DRO_MODES = {"none", "naive", "ctc_dro"}
+DRO_MODES = {"none", "naive", "ctc_dro", "balanced"}
 DRO_SIGNALS = {"loss", "ctc"}
 GROUP_REDUCTIONS = {"sum", "mean"}
 

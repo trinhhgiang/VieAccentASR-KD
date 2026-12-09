@@ -38,3 +38,8 @@ def test_debug_shrinks_run():
 def test_command_line_beats_debug_defaults():
     cfg = load_config(CONFIGS / "teacher_erm.yaml", ["debug=true", "optim.max_steps=9"])
     assert cfg.optim.max_steps == 9
+
+
+def test_new_kd_and_dro_options_are_accepted():
+    cfg = load_config(CONFIGS / "teacher_erm.yaml", ["dro.mode=balanced", "kd.blank_neighbors=1"])
+    assert cfg.dro.mode == "balanced" and cfg.kd.blank_neighbors == 1

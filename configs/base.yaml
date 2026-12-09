@@ -47,7 +47,7 @@ optim:
   fp16: true            # ignored on CPU
 
 dro:
-  mode: none            # none | naive | ctc_dro
+  mode: none            # none | naive | ctc_dro | balanced (fixed q proportional to 1/hours of each group)
   step_size: 1.0e-4
   smoothing: 0.1        # ctc_dro only; 0 disables smoothing
   group_reduction: sum  # ctc_dro only; sum (paper) | mean (ablation)
@@ -60,6 +60,7 @@ kd:
   w_logit: 1.0
   temperature: 2.0
   blank_elimination: true
+  blank_neighbors: 0    # with blank elimination: also keep n frames around each teacher non-blank frame (P4)
   w_feature: 1.0
 
 eval:

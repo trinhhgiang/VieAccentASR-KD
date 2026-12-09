@@ -119,6 +119,28 @@ def test_none_mode_is_plain_mean():
     assert float(w(x, torch.tensor([0, 1, 2]))) == 3.0
 
 
+def test_balanced_mode_fixed_weights():
+    hours = [32.26, 24.98, 24.18]
+    q = [(1 / h) / sum(1 / x for x in hours) for h in hours]
+    w = GroupWeighter(3, "balanced", fixed_q=q)
+    x, g = torch.tensor([1.0, 2.0, 3.0, 4.0]), torch.tensor([0, 1, 2, 2])
+    for _ in range(5):
+        out = w(x, g, signal=x * 10)     # signal is ignored, q never moves
+    ref = sum(xi * q[gi] * 3 for xi, gi in zip(x.tolist(), g.tolist(), strict=True)) / 4
+    assert float(out) == pytest.approx(ref)
+    assert w.q.tolist() == pytest.approx(q) and w.num_updates == 0
+    assert sum(h * qi * 3 for h, qi in zip(hours, q, strict=True)) / sum(hours) == pytest.approx(0.9835, abs=1e-4)
+
+
+def test_balanced_mode_needs_fixed_q():
+    with pytest.raises(ValueError):
+        GroupWeighter(3, "balanced")
+    with pytest.raises(ValueError):
+        GroupWeighter(3, "none", fixed_q=[1, 1, 1])
+    with pytest.raises(ValueError):
+        GroupWeighter(3, "balanced", fixed_q=[1, 0, 1])
+
+
 def test_state_roundtrip():
     a = GroupWeighter(3, "ctc_dro", step_size=1e-2, smoothing=0.1)
     for losses, gids in _batches(n=7):
