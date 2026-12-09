@@ -7,6 +7,8 @@ through `kernel_sources` (a kernel cannot attach its own output). The data comes
     python kaggle/push_session.py g1 --jobs teacher_ctc_dro:seed=0 teacher_erm:seed=0 --b0
     python kaggle/push_session.py g2 --after g1 --jobs student_hard:seed=0 student_kd:seed=0
     python kaggle/push_session.py g1 --jobs ... --dry-run          # only write build/kaggle/<session>/
+    python kaggle/push_session.py g6 --after g1 g3 --eval-runs teacher_ctc_dro_s0 teacher_erm_s0 --split test \
+        --require-gpus 1                                            # score attached checkpoints, no training
 
 A job is `<config name>[:key=value[,key=value...]]`. The CLI push starts the notebook on Kaggle's default
 accelerator, where the REQUIRE_GPUS guard stops it within a minute; then open the notebook on kaggle.com, set
@@ -38,13 +40,15 @@ def parse_job(spec: str) -> dict:
     return {"config": config, "set": [s for s in sets.split(",") if s]}
 
 
-def config_cell(jobs: list[dict], b0: bool, require_gpus: int, commit: str) -> str:
+def config_cell(jobs: list[dict], b0: bool, require_gpus: int, commit: str, eval_runs: list[str] = (),
+                split: str = "valid") -> str:
     job_lines = "\n".join(f"    {json.dumps(j, ensure_ascii=False)}," for j in jobs)
     return (f'REPO = "https://github.com/trinhhgiang/VieAccentASR-KD.git"   # public\n'
             f'COMMIT = "{commit}"\n\n'
             f"JOBS = [\n{job_lines}\n]\n"
             'TEACHER_RUN = "teacher_ctc_dro_s0"    # checkpoint used by student configs (TEACHER_CKPT)\n'
-            'EVAL_SPLIT = "valid"                  # the test split is only scored at the very end (evaluate --final)\n'
+            f'EVAL_SPLIT = "{split}"                  # the test split is only scored at the very end (evaluate --final)\n'
+            f"EVAL_RUNS = {json.dumps(list(eval_runs))}\n"
             "RUN_BENCHMARK = True\n"
             f"RUN_B0 = {b0}\n"
             f"REQUIRE_GPUS = {require_gpus}")
@@ -56,12 +60,12 @@ def to_source(text: str) -> list[str]:
 
 
 def build(session: str, jobs: list[dict], after: list[str], b0: bool, require_gpus: int, commit: str,
-          user: str, out: Path) -> Path:
+          user: str, out: Path, eval_runs: list[str] = (), split: str = "valid") -> Path:
     nb = json.loads((HERE / "train" / "notebook.ipynb").read_text(encoding="utf-8"))
     cell = nb["cells"][1]
     if "JOBS = [" not in "".join(cell["source"]):
         raise SystemExit("train notebook layout changed: cell 1 is no longer the configuration cell")
-    cell["source"] = to_source(config_cell(jobs, b0, require_gpus, commit))
+    cell["source"] = to_source(config_cell(jobs, b0, require_gpus, commit, eval_runs, split))
     meta = json.loads((HERE / "train" / "kernel-metadata.json").read_text(encoding="utf-8"))
     meta.update({
         "id": f"{user}/vieaccentasr-kd-{session}",
@@ -79,7 +83,9 @@ def build(session: str, jobs: list[dict], after: list[str], b0: bool, require_gp
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("session", help="session name, e.g. g1")
-    ap.add_argument("--jobs", nargs="+", required=True, help="<config>[:k=v,k=v]")
+    ap.add_argument("--jobs", nargs="+", default=[], help="<config>[:k=v,k=v]")
+    ap.add_argument("--eval-runs", nargs="+", default=[], help="score these attached runs (<exp>_s<seed>), no training")
+    ap.add_argument("--split", choices=["valid", "test"], default="valid", help="split scored by the session")
     ap.add_argument("--after", nargs="*", default=[], help="earlier sessions whose outputs to attach")
     ap.add_argument("--b0", action="store_true", help="also evaluate the zero-shot 250h checkpoint")
     ap.add_argument("--require-gpus", type=int, default=2)
@@ -87,9 +93,11 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--user", default=None, help="Kaggle user (default: ~/.kaggle/kaggle.json)")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)
+    if not args.jobs and not args.eval_runs:
+        ap.error("give --jobs and/or --eval-runs")
     user = args.user or kaggle_user()
     out = build(args.session, [parse_job(j) for j in args.jobs], args.after, args.b0, args.require_gpus,
-                args.commit, user, ROOT / "build" / "kaggle" / args.session)
+                args.commit, user, ROOT / "build" / "kaggle" / args.session, args.eval_runs, args.split)
     print(f"wrote {out}")
     if not args.dry_run:
         subprocess.run(["kaggle", "kernels", "push", "-p", str(out)], check=True)

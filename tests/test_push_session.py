@@ -21,13 +21,26 @@ def test_build_writes_jobs_and_kernel_sources(tmp_path):
     assert jobs[1]["set"] == ["seed=0", "dro.step_size=3.0e-5"]
 
 
+def test_build_eval_only_session(tmp_path):
+    runs = ["teacher_ctc_dro_s0", "student_kd_10k_s0"]
+    out = mod.build("g6", [], ["g1", "g4"], b0=True, require_gpus=1, commit="abc", user="u", out=tmp_path,
+                    eval_runs=runs, split="test")
+    meta = json.loads((out / "kernel-metadata.json").read_text())
+    assert meta["kernel_sources"] == ["u/vieaccentasr-kd-prepare-vimd", "u/vieaccentasr-kd-g1", "u/vieaccentasr-kd-g4"]
+    cells = ["".join(c["source"]) for c in json.loads((out / "notebook.ipynb").read_text())["cells"]]
+    ns: dict = {}
+    exec(cells[1], ns)
+    assert ns["JOBS"] == [] and ns["EVAL_RUNS"] == runs and ns["EVAL_SPLIT"] == "test" and ns["RUN_B0"] is True
+    assert any("if EVAL_RUNS:" in c and "--final" in c for c in cells)  # eval-only cell scores the test split
+
+
 def test_default_train_notebook_has_guard_and_g1_jobs():
     nb = json.loads((ROOT / "kaggle" / "train" / "notebook.ipynb").read_text())
     src = ["".join(c["source"]) for c in nb["cells"]]
     ns: dict = {}
     exec(src[1], ns)
     assert [j["config"] for j in ns["JOBS"]] == ["configs/teacher_ctc_dro.yaml", "configs/teacher_erm.yaml"]
-    assert "trinhhgiang" in ns["REPO"]
+    assert "trinhhgiang" in ns["REPO"] and ns["EVAL_RUNS"] == []
     assert any("REQUIRE_GPUS" in s and "raise RuntimeError" in s for s in src)
 
 
