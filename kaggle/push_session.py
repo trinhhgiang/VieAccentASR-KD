@@ -39,7 +39,23 @@ def parse_job(spec: str) -> dict:
     config = f"configs/{name}.yaml"
     if not (ROOT / config).is_file():
         raise SystemExit(f"unknown config {config}")
-    return {"config": config, "set": [s for s in sets.split(",") if s]}
+    return {"config": config, "set": split_overrides(sets)}
+
+
+def split_overrides(sets: str) -> list[str]:
+    """Split `k=v,k=v` on commas outside brackets, so list values like `x=[0,1,2,11]` stay whole."""
+    out, depth, cur = [], 0, ""
+    for ch in sets:
+        depth += {"[": 1, "]": -1}.get(ch, 0)
+        if ch == "," and depth == 0:
+            out.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    out.append(cur)
+    if depth:
+        raise SystemExit(f"unbalanced brackets in {sets!r}")
+    return [s for s in out if s]
 
 
 def config_cell(jobs: list[dict], b0: bool, require_gpus: int, commit: str, eval_runs: list[str] = (),

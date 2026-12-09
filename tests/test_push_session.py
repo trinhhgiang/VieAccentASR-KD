@@ -21,6 +21,11 @@ def test_build_writes_jobs_and_kernel_sources(tmp_path):
     assert jobs[1]["set"] == ["seed=0", "dro.step_size=3.0e-5"]
 
 
+def test_parse_job_keeps_list_values_whole():
+    job = mod.parse_job("student_hard:seed=0,experiment=x,model.student_keep_layers=[0,1,2,11]")
+    assert job["set"] == ["seed=0", "experiment=x", "model.student_keep_layers=[0,1,2,11]"]
+
+
 def test_build_eval_only_session(tmp_path):
     runs = ["teacher_ctc_dro_s0", "student_kd_10k_s0"]
     out = mod.build("g6", [], ["g1", "g4"], b0=True, require_gpus=1, commit="abc", user="u", out=tmp_path,
