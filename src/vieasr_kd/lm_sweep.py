@@ -1,4 +1,4 @@
-"""Beam-search decoding with a word n-gram LM (pyctcdecode + KenLM) over a trained run, for a grid of (alpha, beta).
+"""Beam-search decoding with a word n-gram LM (pyctcdecode + `vieasr_kd.ngram.ArpaModel`, no KenLM build) over a trained run, for a grid of (alpha, beta).
 
     python -m vieasr_kd.ngram --manifest <data_root>/manifest.csv --out lm.arpa
     python -m vieasr_kd.lm_sweep --run outputs/student_kd_20k_s1 --arpa lm.arpa --split valid \
@@ -31,6 +31,7 @@ from vieasr_kd.data.samplers import eval_batches
 from vieasr_kd.data.text import normalize_text
 from vieasr_kd.evaluate import score
 from vieasr_kd.models.teacher import load_ctc_model, load_processor
+from vieasr_kd.ngram import EOS, ArpaModel
 from vieasr_kd.utils import get_device, write_json
 
 CHECK_TOL = 1e-3   # greedy WER here vs the WER stored by evaluate (fp16 kernels may differ per GPU)
@@ -80,6 +81,35 @@ def ctc_labels(tokenizer, size: int) -> list[str]:
     return labels
 
 
+def build_decoder(labels: list[str], arpa: str, alpha: float, beta: float):
+    """pyctcdecode beam search with the pure-Python ARPA model in place of a kenlm.Model. pyctcdecode's
+    LanguageModel only touches KenLM through `kenlm.State()` in these three methods; the overrides keep its
+    scoring (unknown-word offset, end-of-sentence score, alpha/beta, log10 -> ln) unchanged."""
+    from pyctcdecode.alphabet import Alphabet
+    from pyctcdecode.constants import LOG_BASE_CHANGE_FACTOR
+    from pyctcdecode.decoder import BeamSearchDecoderCTC
+    from pyctcdecode.language_model import LanguageModel
+
+    class ArpaLanguageModel(LanguageModel):
+        def get_start_state(self):
+            return self._kenlm_model.begin_state() if self.score_boundary else ()
+
+        def _get_raw_end_score(self, start_state) -> float:
+            return self._kenlm_model.base_score(start_state, EOS)[0] if self.score_boundary else 0.0
+
+        def score(self, prev_state, word: str, is_last_word: bool = False):
+            lm_score, end_state = self._kenlm_model.base_score(prev_state, word)
+            if len(self._unigram_set) > 0 and word not in self._unigram_set or word not in self._kenlm_model:
+                lm_score += self.unk_score_offset
+            if is_last_word:
+                lm_score = lm_score + self._get_raw_end_score(end_state)
+            return self.alpha * lm_score * LOG_BASE_CHANGE_FACTOR + self.beta, end_state
+
+    model = ArpaModel(arpa)
+    lm = ArpaLanguageModel(model, sorted(model.words), alpha=alpha, beta=beta)
+    return BeamSearchDecoderCTC(Alphabet.build_alphabet(labels), lm)
+
+
 def fmt(x: float) -> str:
     return f"{x:g}"
 
@@ -88,7 +118,7 @@ def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--run", required=True, help="training run dir (uses its config.yaml)")
     ap.add_argument("--checkpoint", default="best")
-    ap.add_argument("--arpa", required=True, help="ARPA (or KenLM binary) word LM built from the train split")
+    ap.add_argument("--arpa", required=True, help="ARPA word LM built from the train split (vieasr_kd.ngram)")
     ap.add_argument("--split", default="valid", choices=["valid", "test"])
     ap.add_argument("--final", action="store_true", help="required to score the test split")
     ap.add_argument("--alphas", type=float, nargs="+", default=[0.3, 0.5, 0.8], help="LM weight")
@@ -106,8 +136,6 @@ def main(argv: list[str] | None = None) -> None:
     args = ap.parse_args(argv)
     if args.split == "test" and not args.final:
         raise SystemExit("refusing to score the test split without --final (alpha/beta are chosen on valid)")
-
-    from pyctcdecode import build_ctcdecoder  # optional dependency, only needed here
 
     run = Path(args.run)
     cfg = OmegaConf.load(run / "config.yaml")
@@ -148,7 +176,7 @@ def main(argv: list[str] | None = None) -> None:
             raise SystemExit(f"cross-check failed for {run}: greedy WER {summary['wer']:.5f} vs stored {stored:.5f}")
 
     labels = ctc_labels(processor.tokenizer, lps[0].shape[-1])
-    decoder = build_ctcdecoder(labels, kenlm_model_path=str(args.arpa), alpha=args.alphas[0], beta=args.betas[0])
+    decoder = build_decoder(labels, str(args.arpa), alpha=args.alphas[0], beta=args.betas[0])
     workers = args.workers or min(4, multiprocessing.cpu_count())
     grid = []
     for alpha in args.alphas:

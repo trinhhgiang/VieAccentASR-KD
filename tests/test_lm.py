@@ -86,6 +86,28 @@ def test_cli_uses_train_split_only(tmp_path):
     assert {"xin", "chào", "các", "bạn"} <= unigrams and "valid" not in unigrams and "chào," not in unigrams
 
 
+def test_pure_python_model_matches_arpa_backoff(arpa):
+    path, _ = arpa
+    entries = read_arpa(path)
+    model = ngram.ArpaModel(path)
+    assert model.order == 3 and "xin" in model and "zzz" not in model and "<unk>" not in model.words
+    for sentence in ["xin chào các bạn đi về nhà", "bạn zzz ăn cơm", "về nhà"]:
+        words = ["<s>", *sentence.split(), "</s>"]
+        ours = sum(math.log10(prob(entries, tuple(words[max(0, i - 2):i]), words[i])) for i in range(1, len(words)))
+        assert model.score(sentence) == pytest.approx(ours, abs=1e-9)
+    state = model.begin_state()
+    _, state = model.base_score(state, "zzz")
+    assert state == ()                                    # an unknown word resets the context, as in KenLM
+
+
+def test_pure_python_model_matches_kenlm(arpa):
+    kenlm = pytest.importorskip("kenlm")
+    path, _ = arpa
+    ref, ours = kenlm.Model(str(path)), ngram.ArpaModel(path)
+    for sentence in ["xin chào các bạn đi về nhà", "bạn zzz ăn cơm", "người ba ăn cơm đi"]:
+        assert ours.score(sentence) == pytest.approx(ref.score(sentence, bos=True, eos=True), abs=1e-4)
+
+
 @pytest.fixture(scope="module")
 def scored_run(synthetic_data, tmp_path_factory):
     root = tmp_path_factory.mktemp("lm_runs")
@@ -96,8 +118,9 @@ def scored_run(synthetic_data, tmp_path_factory):
     return run, arpa
 
 
-def test_sweep_end_to_end(synthetic_data, scored_run, tmp_path):
+def test_sweep_end_to_end(synthetic_data, scored_run, tmp_path, monkeypatch):
     run, arpa = scored_run
+    monkeypatch.setitem(__import__("sys").modules, "kenlm", None)   # the sweep must not need the KenLM bindings
     out = tmp_path / "sweep"
     lm_sweep.main(["--run", str(run), "--arpa", str(arpa), "--alphas", "0.5", "1.0", "--betas", "0", "1",
                    "--beam-width", "8", "--data-root", str(synthetic_data), "--device", "cpu", "--out", str(out),

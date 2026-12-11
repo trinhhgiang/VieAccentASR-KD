@@ -119,6 +119,60 @@ def build_arpa(sentences: Iterable[Sequence[str]], path: Path, order: int = 3) -
             "tokens": sum(c for g, c in counts[0].items() if g != (BOS,))}
 
 
+class ArpaModel:
+    """Back-off scoring of an ARPA file in pure Python, with the KenLM semantics pyctcdecode relies on
+    (log10 scores; a state is the tuple of the last order-1 words; an unknown word scores p(<unk>) after the
+    context's back-offs and resets the context). Replaces the KenLM bindings, which need a C++ build."""
+
+    def __init__(self, path: Path | str):
+        self.table: dict[tuple[str, ...], tuple[float, float]] = {}
+        order = 0
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                line = line.rstrip("\n")
+                if line.startswith("\\") and line.endswith("-grams:"):
+                    order = int(line[1:line.index("-")])
+                    continue
+                parts = line.split("\t")
+                if order and len(parts) >= 2:
+                    self.table[tuple(parts[1].split(" "))] = (float(parts[0]),
+                                                              float(parts[2]) if len(parts) > 2 else 0.0)
+        self.order = order
+        self.unk = self.table[(UNK,)][0]
+        self.words = {g[0] for g in self.table if len(g) == 1} - {BOS, EOS, UNK}
+
+    def __contains__(self, word: str) -> bool:
+        return word in self.words
+
+    def begin_state(self) -> tuple[str, ...]:
+        return (BOS,)
+
+    def base_score(self, state: tuple[str, ...], word: str) -> tuple[float, tuple[str, ...]]:
+        """log10 p(word | state) and the next state."""
+        known = word in self.words or word == EOS
+        ctx, total = state, 0.0
+        while True:
+            hit = self.table.get(ctx + (word,)) if known else None
+            if hit is not None:
+                total += hit[0]
+                break
+            if not ctx:
+                total += self.unk
+                break
+            total += self.table.get(ctx, (0.0, 0.0))[1]
+            ctx = ctx[1:]
+        nxt = (state + (word,))[-(self.order - 1):] if known and self.order > 1 else ()
+        return total, nxt
+
+    def score(self, sentence: str) -> float:
+        """log10 probability of a whole sentence with <s> ... </s>, like kenlm.Model.score(s, bos=True, eos=True)."""
+        state, total = self.begin_state(), 0.0
+        for w in [*sentence.split(), EOS]:
+            s, state = self.base_score(state, w)
+            total += s
+        return total
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--manifest", required=True, help="manifest.csv with split and text columns")
