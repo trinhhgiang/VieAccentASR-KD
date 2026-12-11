@@ -25,6 +25,9 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=7", "ruff>=0.4"]
 demo = ["gradio>=5"]
+# LM beam search (vieasr_kd.lm_sweep). pyctcdecode pins numpy<2 but runs on numpy 2: on Kaggle install it with
+# `pip install --no-deps pyctcdecode pygtrie` so the image numpy is kept.
+lm = ["pyctcdecode>=0.5", "pygtrie>=2.5", "kenlm"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
