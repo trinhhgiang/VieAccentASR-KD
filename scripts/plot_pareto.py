@@ -20,7 +20,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from plot_training import GRID, MUTED, SERIES, TEXT, spread, style_axes  # noqa: E402
 
-MARKERS = ["o", "s", "D"]
+MARKERS = ["o", "s", "D", "^"]
+PALETTE = [*SERIES, "#f2a600"]   # 4th categorical slot of the validated palette (blue, orange, aqua, yellow)
 
 
 def parse_point(spec: str) -> tuple[str, str, str]:
@@ -43,14 +44,14 @@ def main(argv: list[str] | None = None) -> None:
     if missing:
         ap.error(f"experiments not in {args.csv}: {missing}")
     families = list(dict.fromkeys(f for _, _, f in args.point))
-    if len(families) > len(SERIES):
-        ap.error(f"at most {len(SERIES)} families")
+    if len(families) > len(PALETTE):
+        ap.error(f"at most {len(PALETTE)} families")
 
     plt.rcParams.update({"font.family": "DejaVu Sans"})
     fig, ax = plt.subplots(figsize=(7.5, 4.2), constrained_layout=True)
     for k, fam in enumerate(families):
         pts = [(means.loc[e, "macro_wer"], means.loc[e, "gap"], lab) for e, lab, f in args.point if f == fam]
-        ax.scatter([p[0] for p in pts], [p[1] for p in pts], s=60, color=SERIES[k], marker=MARKERS[k],
+        ax.scatter([p[0] for p in pts], [p[1] for p in pts], s=60, color=PALETTE[k], marker=MARKERS[k],
                    edgecolor="white", linewidth=1.5, zorder=3, label=fam)
         # labels right of each point; within a family, spread them vertically so clustered points stay readable
         ys = spread([p[1] for p in pts], 0.16)
