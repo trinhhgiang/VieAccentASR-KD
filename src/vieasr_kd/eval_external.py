@@ -131,12 +131,15 @@ class SherpaBackend:
 
 
 def _onnx_params(files) -> int | None:
+    """Inference parameters (initializers of the exported graphs); None if `onnx` is missing or unusable."""
     try:
         import onnx
         from onnx import numpy_helper
-    except ImportError:
+
+        return int(sum(numpy_helper.to_array(t).size for f in files for t in onnx.load(str(f)).graph.initializer))
+    except Exception as e:  # noqa: BLE001 - a parameter count must never sink a scoring run
+        print(f"warning: could not count ONNX parameters ({type(e).__name__}: {e})")
         return None
-    return int(sum(numpy_helper.to_array(t).size for f in files for t in onnx.load(str(f)).graph.initializer))
 
 
 BACKENDS = {"whisper": WhisperBackend, "chunkformer": ChunkFormerBackend, "sherpa": SherpaBackend}
