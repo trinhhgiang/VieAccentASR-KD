@@ -36,12 +36,13 @@ def load_processor(name_or_path: str) -> Wav2Vec2Processor:
 
 def load_ctc_model(name_or_path: str, layerdrop: float | None = None, mask_time_prob: float | None = None,
                    gradient_checkpointing: bool = False, freeze_feature_encoder: bool = True,
-                   processor: Wav2Vec2Processor | None = None) -> Wav2Vec2ForCTC:
+                   processor: Wav2Vec2Processor | None = None, mask_feature_prob: float | None = None,
+                   mask_feature_length: int | None = None) -> Wav2Vec2ForCTC:
     overrides = {"ctc_zero_infinity": True}
-    if layerdrop is not None:
-        overrides["layerdrop"] = layerdrop
-    if mask_time_prob is not None:
-        overrides["mask_time_prob"] = mask_time_prob
+    for key, value in [("layerdrop", layerdrop), ("mask_time_prob", mask_time_prob),
+                       ("mask_feature_prob", mask_feature_prob), ("mask_feature_length", mask_feature_length)]:
+        if value is not None:
+            overrides[key] = value
     if name_or_path == TINY:
         model = _tiny_model(processor or _tiny_processor(), overrides)
     else:

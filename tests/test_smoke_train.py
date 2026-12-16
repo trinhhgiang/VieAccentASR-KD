@@ -33,7 +33,9 @@ def test_teacher_runs_and_checkpoints(synthetic_data, tmp_path, config):
 @pytest.mark.parametrize("config,extra", [("student_hard", []), ("student_kd", []), ("student_grkd", []),
                                           ("student_grkd", ["dro.signal=ctc"]),
                                           ("student_kd", ["kd.blank_neighbors=1"]),
-                                          ("student_kd", ["dro.mode=balanced"])])
+                                          ("student_kd", ["dro.mode=balanced"]),
+                                          ("student_hard", ["model.mask_time_prob=0.25", "model.mask_feature_prob=0.1",
+                                                            "model.mask_feature_length=4"])])
 def test_student_runs(synthetic_data, tmp_path, config, extra):
     cfg = load_config(CONFIGS / f"{config}.yaml",
                       debug_overrides(synthetic_data, tmp_path, "model.student_keep_layers=[1,3]", *extra))

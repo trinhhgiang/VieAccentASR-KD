@@ -30,6 +30,8 @@ model:
   gradient_checkpointing: true
   layerdrop: 0.05
   mask_time_prob: 0.05
+  mask_feature_prob: null    # SpecAugment over channels; null keeps the checkpoint's value (0.0)
+  mask_feature_length: null
 
 batching:
   sampler: duration     # duration | group_duration | fixed

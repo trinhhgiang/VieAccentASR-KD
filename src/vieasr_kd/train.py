@@ -86,16 +86,22 @@ def build_models(cfg, processor, resume: Path | None):
     if not m.student_keep_layers:
         model = load_ctc_model(str(resume or source), layerdrop=m.layerdrop, mask_time_prob=m.mask_time_prob,
                                gradient_checkpointing=m.gradient_checkpointing,
-                               freeze_feature_encoder=m.freeze_feature_encoder, processor=processor)
+                               freeze_feature_encoder=m.freeze_feature_encoder, processor=processor,
+                               mask_feature_prob=m.mask_feature_prob, mask_feature_length=m.mask_feature_length)
         return model, None
 
     teacher = load_ctc_model(str(source), freeze_feature_encoder=True, processor=processor)
     if resume is not None:
         student = load_ctc_model(str(resume), layerdrop=m.layerdrop, mask_time_prob=m.mask_time_prob,
-                                 processor=processor, freeze_feature_encoder=False)
+                                 processor=processor, freeze_feature_encoder=False,
+                                 mask_feature_prob=m.mask_feature_prob, mask_feature_length=m.mask_feature_length)
     else:
         student = build_student(teacher, list(m.student_keep_layers), layerdrop=m.layerdrop)
         student.config.mask_time_prob = m.mask_time_prob
+        if m.mask_feature_prob is not None:
+            student.config.mask_feature_prob = m.mask_feature_prob
+        if m.mask_feature_length is not None:
+            student.config.mask_feature_length = m.mask_feature_length
     if m.freeze_feature_encoder:
         student.freeze_feature_encoder()
     if m.gradient_checkpointing:
