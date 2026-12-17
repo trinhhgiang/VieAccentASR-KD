@@ -74,3 +74,19 @@ def test_titles_resolve_to_ids(tmp_path):
     metas += [json.loads((ROOT / "kaggle" / d / "kernel-metadata.json").read_text()) for d in ("prepare_data", "train")]
     for m in metas:
         assert m["id"].split("/", 1)[1] == _slug(m["title"])
+
+
+def test_teacher_run_defaults_to_e2_and_can_be_changed(tmp_path):
+    jobs = [mod.parse_job("student_kd:seed=0")]
+    cells = {}
+    for name, kw in [("default", {}), ("new", {"teacher_run": "teacher_ctc_dro_lr1e4_15ep_s0"})]:
+        out = mod.build(f"g_{name}", jobs, ["g20"], b0=False, require_gpus=2, commit="abc", user="u",
+                        out=tmp_path / name, **kw)
+        cells[name] = "".join(json.loads((out / "notebook.ipynb").read_text())["cells"][1]["source"])
+    ns_default: dict = {}
+    ns_new: dict = {}
+    exec(cells["default"], ns_default)
+    exec(cells["new"], ns_new)
+    assert ns_default["TEACHER_RUN"] == "teacher_ctc_dro_s0"
+    assert ns_new["TEACHER_RUN"] == "teacher_ctc_dro_lr1e4_15ep_s0"
+    assert cells["default"] == mod.config_cell(jobs, False, 2, "abc")   # unchanged default output

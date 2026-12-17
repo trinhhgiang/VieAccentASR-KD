@@ -114,12 +114,15 @@ def build_models(cfg, processor, resume: Path | None):
     return student, teacher
 
 
-def compute_losses(cfg, model, teacher, batch, device, weighter: GroupWeighter, amp_ctx, layer_map):
+def compute_losses(cfg, model, teacher, batch, device, weighter: GroupWeighter, amp_ctx, layer_map, step: int = 0):
+    kd = cfg.kd
     x = batch["input_values"].to(device, non_blocking=True)
     labels = batch["labels"].to(device)
     label_lengths = batch["label_lengths"].to(device)
     gids = batch["group_ids"].to(device)
-    need_hidden = teacher is not None and cfg.kd.w_feature > 0
+    carl_ctc, carl_kl = float(kd.carl_ctc), float(kd.carl_kl)
+    use_carl = teacher is not None and (carl_ctc > 0 or carl_kl > 0)
+    need_hidden = teacher is not None and (kd.w_feature > 0 or use_carl)
     with amp_ctx():
         out = model(x, output_hidden_states=need_hidden)
     frames = model._get_feat_extract_output_lengths(batch["input_lengths"]).to(device)
@@ -133,18 +136,35 @@ def compute_losses(cfg, model, teacher, batch, device, weighter: GroupWeighter, 
         if t_out.logits.shape != out.logits.shape:
             raise RuntimeError(f"teacher/student frame mismatch {t_out.logits.shape} vs {out.logits.shape}")
         mask = frame_mask(frames, out.logits.shape[1])
+        n_nb = int(kd.get("blank_neighbors", 0))
         kl = feat = None
-        if cfg.kd.w_logit > 0:
-            n_nb = int(cfg.kd.get("blank_neighbors", 0))
-            kl = logit_kl_per_utt(out.logits, t_out.logits, mask, cfg.kd.temperature, blank,
-                                  cfg.kd.blank_elimination, n_nb)
+        if kd.w_logit > 0:
+            kl = logit_kl_per_utt(out.logits, t_out.logits, mask, kd.temperature, blank, kd.blank_elimination, n_nb)
             stats["kl"] = kl.detach().mean().item()
-            sel = kl_frame_selection(t_out.logits, mask, blank, cfg.kd.blank_elimination, n_nb)
+            sel = kl_frame_selection(t_out.logits, mask, blank, kd.blank_elimination, n_nb)
             stats["kl_sel"] = (sel.sum() / mask.sum().clamp_min(1)).item()   # share of real frames under the KL
-        if need_hidden:
-            feat = feature_cosine_per_utt(out.hidden_states, t_out.hidden_states, layer_map, mask)
+        if kd.w_feature > 0:
+            fmap = layer_map[-1:] if kd.feature_layers == "last" else layer_map
+            feat = feature_cosine_per_utt(out.hidden_states, t_out.hidden_states, fmap, mask)
             stats["feat"] = feat.detach().mean().item()
-        per_utt = combined_kd_per_utt(ctc, kl, feat, cfg.kd.alpha_ctc, cfg.kd.w_logit, cfg.kd.w_feature)
+        stage_steps = int(kd.feature_stage_steps)
+        if stage_steps > 0:
+            stats["stage"] = 1.0 if step < stage_steps else 2.0
+        if step < stage_steps:
+            # CARL stage 1 (Tian et al. 2022, Sec. 2.2.1): imitate the teacher's features before using the labels
+            per_utt = kd.w_feature * feat
+        else:
+            per_utt = combined_kd_per_utt(ctc, kl, feat, kd.alpha_ctc, kd.w_logit, kd.w_feature)
+            if use_carl:
+                # CARL branch (Eq. 6-9): the student's encoder output through the teacher's frozen classifier. Widths
+                # match (the student keeps teacher layers), so the Conv1d Tian use to match dimensions is not needed.
+                with amp_ctx():
+                    st_logits = teacher.lm_head(out.hidden_states[-1])
+                c_ctc = ctc_per_utt(st_logits, labels, frames, label_lengths, blank)
+                c_kl = logit_kl_per_utt(st_logits, t_out.logits, mask, kd.temperature, blank, True, n_nb)
+                stats["carl_ctc"] = c_ctc.detach().mean().item()
+                stats["carl_kl"] = c_kl.detach().mean().item()
+                per_utt = per_utt + carl_ctc * c_ctc + carl_kl * c_kl
     # Group weighting sees raw per-utterance values (what the DRO step sizes are calibrated for); the scalar
     # used for backprop is then normalised per output frame so its scale does not depend on batch length.
     signal = ctc if cfg.dro.get("signal", "loss") == "ctc" else None   # "loss": q follows the trained loss itself
@@ -266,7 +286,8 @@ def train(cfg) -> Path:
         loader = DataLoader(train_ds, batch_sampler=batches[batch_pos:], collate_fn=collate,
                             num_workers=cfg.batching.num_workers, pin_memory=device.type == "cuda")
         for batch in loader:
-            loss, stats = compute_losses(cfg, model, teacher, batch, device, weighter, amp_ctx, layer_map)
+            loss, stats = compute_losses(cfg, model, teacher, batch, device, weighter, amp_ctx, layer_map,
+                                         step=step)
             scaler.scale(loss / accum).backward()
             for k, v in stats.items():
                 running[k] = running.get(k, 0.0) + v / accum

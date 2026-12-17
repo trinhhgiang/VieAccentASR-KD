@@ -34,6 +34,10 @@ def test_teacher_runs_and_checkpoints(synthetic_data, tmp_path, config):
                                           ("student_grkd", ["dro.signal=ctc"]),
                                           ("student_kd", ["kd.blank_neighbors=1"]),
                                           ("student_kd", ["dro.mode=balanced"]),
+                                          ("student_kd", ["kd.feature_layers=last", "kd.feature_stage_steps=3",
+                                                          "kd.carl_ctc=0.5", "kd.carl_kl=0.5"]),
+                                          ("student_kd", ["kd.alpha_ctc=0", "kd.w_feature=0", "kd.blank_neighbors=2",
+                                                          "kd.temperature=1.0"]),
                                           ("student_hard", ["model.mask_time_prob=0.25", "model.mask_feature_prob=0.1",
                                                             "model.mask_feature_length=4"])])
 def test_student_runs(synthetic_data, tmp_path, config, extra):
@@ -43,7 +47,11 @@ def test_student_runs(synthetic_data, tmp_path, config, extra):
     assert (run / "best").is_dir()
     entries = [r for r in _log(run) if r["type"] == "train"]
     if cfg.kd.enabled:
-        assert "kl" in entries[-1] and "feat" in entries[-1] and 0.0 <= entries[-1]["kl_sel"] <= 1.0
+        assert ("kl" in entries[-1]) == (cfg.kd.w_logit > 0) and ("feat" in entries[-1]) == (cfg.kd.w_feature > 0)
+        assert cfg.kd.w_logit == 0 or 0.0 <= entries[-1]["kl_sel"] <= 1.0
+    if cfg.kd.feature_stage_steps:   # logged at step 1 (stage 1) and at the last step (stage 2, CARL terms on)
+        assert entries[0]["stage"] == 1 and "carl_ctc" not in entries[0]
+        assert entries[-1]["stage"] == 2 and "carl_ctc" in entries[-1] and "carl_kl" in entries[-1]
     if cfg.dro.mode == "balanced":   # fixed q from training hours, never updated
         assert len({tuple(r["q"]) for r in entries}) == 1 and entries[0]["q"] != [round(1 / 3, 6)] * 3
     from vieasr_kd.models.teacher import load_ctc_model

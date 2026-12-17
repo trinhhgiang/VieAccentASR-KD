@@ -59,12 +59,12 @@ def split_overrides(sets: str) -> list[str]:
 
 
 def config_cell(jobs: list[dict], b0: bool, require_gpus: int, commit: str, eval_runs: list[str] = (),
-                split: str = "valid", diagnose: list[str] = ()) -> str:
+                split: str = "valid", diagnose: list[str] = (), teacher_run: str = "teacher_ctc_dro_s0") -> str:
     job_lines = "\n".join(f"    {json.dumps(j, ensure_ascii=False)}," for j in jobs)
     return (f'REPO = "https://github.com/trinhhgiang/VieAccentASR-KD.git"   # public\n'
             f'COMMIT = "{commit}"\n\n'
             f"JOBS = [\n{job_lines}\n]\n"
-            'TEACHER_RUN = "teacher_ctc_dro_s0"    # checkpoint used by student configs (TEACHER_CKPT)\n'
+            f'TEACHER_RUN = "{teacher_run}"    # checkpoint used by student configs (TEACHER_CKPT)\n'
             f'EVAL_SPLIT = "{split}"                  # the test split is only scored at the very end (evaluate --final)\n'
             f"EVAL_RUNS = {json.dumps(list(eval_runs))}\n"
             f"DIAGNOSE = {json.dumps(list(diagnose))}\n"
@@ -80,12 +80,13 @@ def to_source(text: str) -> list[str]:
 
 def build(session: str, jobs: list[dict], after: list[str], b0: bool, require_gpus: int, commit: str,
           user: str, out: Path, eval_runs: list[str] = (), split: str = "valid",
-          diagnose: list[str] = ()) -> Path:
+          diagnose: list[str] = (), teacher_run: str = "teacher_ctc_dro_s0") -> Path:
     nb = json.loads((HERE / "train" / "notebook.ipynb").read_text(encoding="utf-8"))
     cell = nb["cells"][1]
     if "JOBS = [" not in "".join(cell["source"]):
         raise SystemExit("train notebook layout changed: cell 1 is no longer the configuration cell")
-    cell["source"] = to_source(config_cell(jobs, b0, require_gpus, commit, eval_runs, split, diagnose))
+    cell["source"] = to_source(config_cell(jobs, b0, require_gpus, commit, eval_runs, split, diagnose,
+                                                teacher_run))
     meta = json.loads((HERE / "train" / "kernel-metadata.json").read_text(encoding="utf-8"))
     meta.update({
         "id": f"{user}/vieaccentasr-kd-{session}",
@@ -113,13 +114,16 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--require-gpus", type=int, default=2)
     ap.add_argument("--commit", default="main")
     ap.add_argument("--user", default=None, help="Kaggle user (default: ~/.kaggle/kaggle.json)")
+    ap.add_argument("--teacher-run", default="teacher_ctc_dro_s0",
+                    help="attached teacher run (<exp>_s<seed>) the student jobs start from and distil")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)
     if not args.jobs and not args.eval_runs and not args.diagnose:
         ap.error("give --jobs, --eval-runs and/or --diagnose")
     user = args.user or kaggle_user()
     out = build(args.session, [parse_job(j) for j in args.jobs], args.after, args.b0, args.require_gpus,
-                args.commit, user, ROOT / "build" / "kaggle" / args.session, args.eval_runs, args.split, args.diagnose)
+                args.commit, user, ROOT / "build" / "kaggle" / args.session, args.eval_runs, args.split, args.diagnose,
+                args.teacher_run)
     print(f"wrote {out}")
     if not args.dry_run:
         subprocess.run(["kaggle", "kernels", "push", "-p", str(out)], check=True)

@@ -89,6 +89,14 @@ def validate(cfg: DictConfig) -> None:
         )
     if not 0.0 <= cfg.kd.alpha_ctc <= 1.0:
         errors.append("kd.alpha_ctc must be in [0, 1]")
+    carl = (float(cfg.kd.carl_ctc), float(cfg.kd.carl_kl))
+    if min(carl) < 0 or (max(carl) > 0 and not cfg.kd.enabled):
+        errors.append("kd.carl_ctc / kd.carl_kl must be >= 0 and need kd.enabled")
+    stage = int(cfg.kd.feature_stage_steps)
+    if stage < 0 or (stage > 0 and not (cfg.kd.enabled and cfg.kd.w_feature > 0 and stage < cfg.optim.max_steps)):
+        errors.append("kd.feature_stage_steps needs kd.enabled, kd.w_feature > 0 and fewer steps than optim.max_steps")
+    if cfg.kd.feature_layers not in ("all", "last"):
+        errors.append(f"kd.feature_layers must be 'all' or 'last', got {cfg.kd.feature_layers!r}")
     if len(cfg.group.names) < 2:
         errors.append("group.names needs at least two groups")
     if errors:

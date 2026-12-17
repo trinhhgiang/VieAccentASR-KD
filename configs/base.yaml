@@ -64,6 +64,10 @@ kd:
   blank_elimination: true
   blank_neighbors: 0    # with blank elimination: also keep n frames around each teacher non-blank frame (P4)
   w_feature: 1.0
+  feature_layers: all   # all: every mapped layer pair | last: only the encoder output (CARL stage 1, Tian 2022 Eq. 2)
+  feature_stage_steps: 0   # CARL two-stage schedule: optimizer steps of feature-only training before the rest
+  carl_ctc: 0.0         # CARL branch (Tian 2022 Eq. 6-9): student encoder output through the frozen teacher
+  carl_kl: 0.0          #   classifier, then CTC with the labels (gamma) and blank-eliminated KL with the teacher (lambda)
 
 eval:
   every_steps: 500
