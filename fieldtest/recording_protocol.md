@@ -29,12 +29,13 @@
 ```bash
 python scripts/build_field_manifest.py --recordings fieldtest/recordings --speakers fieldtest/speakers.csv \
     --sentences fieldtest/sentences.tsv [--feedback demo_feedback/feedback.csv] --out data/field16k
-for r in teacher_ctc_dro_s0 student_kd_s0 student_grkd_s0; do
+for r in teacher_ctc_dro_s0 student_kd_lr3e4_20k_s0; do
   python -m vieasr_kd.evaluate --run outputs/$r --split field --data-root data/field16k
 done
-python scripts/aggregate_results.py --runs outputs/*/ --split field --out reports/field \
-    --compare student_grkd student_kd
-python scripts/error_analysis.py --runs outputs/teacher_ctc_dro_s0 outputs/student_grkd_s0 --split field --out reports/field_errors
+python scripts/analyze_field.py --teacher-run outputs/teacher_ctc_dro_s0 --student-run outputs/student_kd_lr3e4_20k_s0 \
+    --survey fieldtest/survey_responses.csv --feedback demo_feedback/feedback.csv --out reports/field
+python scripts/error_analysis.py --runs outputs/teacher_ctc_dro_s0 outputs/student_kd_lr3e4_20k_s0 --split field \
+    --out reports/field_errors
 ```
 Lưu ý thống kê: khoảng 10 người/miền → khoảng tin cậy bootstrap theo người nói sẽ rộng; báo cáo kèm CI, không kết luận
 từ chênh lệch nằm trong CI.
