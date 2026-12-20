@@ -86,7 +86,7 @@ Theo dõi và tải kết quả: `kaggle kernels status <user>/vieaccentasr-kd-g
 
 ## Demo web và bộ kiểm thử thực tế (Nội dung 6)
 
-- `demo/app.py` (Gradio): thu âm/tải tệp → văn bản từ teacher và student INT8, RTF, WER nếu có câu tham chiếu, form
+- `demo/app.py` (Gradio): thu âm/tải tệp → văn bản từ teacher và student (FP32 mặc định, INT8 tuỳ chọn), RTF, WER nếu có câu tham chiếu, form
   đánh giá 1–5; audio chỉ lưu khi người dùng đồng ý. Chạy: `pip install -e ".[demo]" && python demo/app.py`.
   Đưa lên HF Space private: `demo/README.md`.
 - `fieldtest/`: 60 câu đọc, phiếu đồng ý (Luật 91/2025/QH15), quy trình thu âm, phiếu khảo sát.

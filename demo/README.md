@@ -1,13 +1,13 @@
 # Web demo (Nội dung 6)
 
-Gradio app: thu âm/tải tệp → văn bản từ **teacher** và **student (INT8)**, thời gian xử lý, RTF; nếu người dùng dán
+Gradio app: thu âm/tải tệp → văn bản từ **teacher** và **student** (FP32; `STUDENT_INT8=1` để chạy bản INT8), thời gian xử lý, RTF; nếu người dùng dán
 câu tham chiếu thì tính WER; form đánh giá 1–5 cho từng mô hình + nhận xét + vùng giọng → `feedback.csv`.
 Audio **chỉ được lưu khi người dùng tích ô đồng ý** (`audio/<session>.flac`, 16 kHz).
 
 ## Chạy local
 ```bash
 pip install gradio
-TEACHER_MODEL=outputs/teacher_ctc_dro_s0/best STUDENT_MODEL=outputs/student_grkd_s0/best python demo/app.py
+TEACHER_MODEL=outputs/teacher_ctc_dro_s0/best STUDENT_MODEL=outputs/student_kd_lr3e4_20k_s0/best python demo/app.py
 # thử giao diện khi chưa có student đã train: bỏ STUDENT_MODEL (dùng __tiny__, kết quả vô nghĩa)
 ```
 

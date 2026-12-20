@@ -1,14 +1,15 @@
 """Web demo: record or upload Vietnamese speech, compare the teacher and the distilled student, leave feedback.
 
     # local (models: HF ids or checkpoint dirs; __tiny__ = untrained toy model, for testing the UI only)
-    TEACHER_MODEL=outputs/teacher_ctc_dro_s0/best STUDENT_MODEL=outputs/student_grkd_s0/best \
+    TEACHER_MODEL=outputs/teacher_ctc_dro_s0/best STUDENT_MODEL=outputs/student_kd_lr3e4_20k_s0/best \
         python demo/app.py
     # on a Hugging Face Space: set the same variables (and HF_TOKEN for private model repos) as Space secrets
 
 Environment variables
     TEACHER_MODEL   default nguyenvulebinh/wav2vec2-base-vietnamese-250h
     STUDENT_MODEL   default __tiny__ (set it to the distilled checkpoint)
-    STUDENT_INT8    1 (default) -> the student runs with INT8 dynamic quantisation, as deployed on CPU
+    STUDENT_INT8    0 (default) -> the student runs in FP32, the precision every reported WER uses;
+                    1 -> INT8 dynamic quantisation (smaller, about 5% faster on CPU, +0.7 WER points on valid)
     FEEDBACK_DIR    where feedback.csv (and consented audio) are written; default demo_feedback/
     FEEDBACK_REPO   optional private HF dataset repo id; FEEDBACK_DIR is pushed there every few minutes
     CPU_THREADS     torch threads (default 4)
@@ -224,7 +225,7 @@ def main() -> None:
     torch.set_num_threads(int(os.environ.get("CPU_THREADS", "4")))
     teacher = Recognizer.load(os.environ.get("TEACHER_MODEL", "nguyenvulebinh/wav2vec2-base-vietnamese-250h"))
     student = Recognizer.load(os.environ.get("STUDENT_MODEL", "__tiny__"),
-                              int8=os.environ.get("STUDENT_INT8", "1") == "1")
+                              int8=os.environ.get("STUDENT_INT8", "0") == "1")
     store = FeedbackStore(os.environ.get("FEEDBACK_DIR", "demo_feedback"))
     _start_sync(store.root)
     build_ui(Demo(teacher, student, store)).queue(default_concurrency_limit=1).launch(
